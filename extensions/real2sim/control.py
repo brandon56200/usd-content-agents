@@ -1,4 +1,4 @@
-"""Evidence-gated Real2Sim run coordinator. Python 3.10+, standard library."""
+"""Evidence-gated Real2Sim run coordinator."""
 import argparse
 import contextlib
 import copy
@@ -62,6 +62,10 @@ def init(args):
     root, src = args.run.resolve(), args.inputs.resolve()
     require(src.is_dir() and not root.is_relative_to(src), "Place the new run outside the observation folder")
     brief = read(args.brief)
+    require(isinstance(brief,dict), "Use a JSON object for the brief")
+    for field in ("model","reasoning_effort"):
+        if field in brief:
+            require(isinstance(brief[field],str) and brief[field].strip(), "Invalid "+field)
     if brief.get("specimen_id") is not None:
         require(isinstance(brief["specimen_id"],str) and bool(brief["specimen_id"].strip()), "Use a stable specimen ID across repeated runs")
     if "knowledge_tags" in brief:
@@ -69,9 +73,9 @@ def init(args):
     workflow = read(KIT / "workflow.json")
     stages = workflow["stages"]
     plays = read(args.playbook or KIT / "passes.json")
-    require(set(plays) == set(native.PASSES), "The playbook must define all eight named passes")
+    require(isinstance(plays,dict) and set(plays) == set(native.PASSES), "The playbook must define all eight named passes")
     for play in plays.values():
-        require(all(isinstance(play.get(k), str) and play[k].strip() for k in ("inspect","build","challenge"))
+        require(isinstance(play,dict) and all(isinstance(play.get(k), str) and play[k].strip() for k in ("inspect","build","challenge"))
                 and isinstance(play.get("skills"), list) and play["skills"]
                 and all(isinstance(s, str) and s and Path(s).name == s and s not in (".","..") for s in play["skills"]),
                 "Every pass needs inspect, build, challenge and upstream skill names")
@@ -81,24 +85,27 @@ def init(args):
     require(isinstance(views,list) and views and all(isinstance(v,str) and v.strip() for v in views)
             and len(set(views)) == len(views), "Use distinct canonical camera view tokens")
     for setting in ("render_width", "render_height", "worker_timeout_s"):
-        require(isinstance(brief.get(setting, 1),int) and brief.get(setting,1)>0, "Invalid "+setting)
+        require(type(brief.get(setting, 1)) is int and brief.get(setting,1)>0, "Invalid "+setting)
     require(isinstance(brief.get("limits"), dict), "Use a limits object for calibrated numerical checks")
     contract = brief.get("use_contract", {})
     if contract or not brief["limits"]:
         require(isinstance(contract, dict) and all(contract.get(k) for k in ("required", "positive", "negative", "acceptance")), "Supply the required use, positive and negative controls, and observable acceptance criteria")
     witnesses = brief.get("stage_witnesses", {})
     require(isinstance(witnesses, dict) and all(k in {s["id"] for s in stages} and isinstance(v, str) and v.strip() for k,v in witnesses.items()), "Stage witnesses must refer to a defined stage and describe a concrete test")
-    require(1 <= brief.get("max_repairs", 3) <= 25, "max_repairs must be 1..25 per stage")
+    require(type(brief.get("max_repairs",3)) is int and 1 <= brief.get("max_repairs", 3) <= 25, "max_repairs must be 1..25 per stage")
     metrics = {f"{g['id']}.{k}" for g in stages for k in g["checks"]}
     for key, rule in brief["limits"].items():
-        require(key in metrics and rule.get("unit") and rule.get("name") and any(x in rule for x in ("min", "max")), "Invalid limit "+key)
-        require(all(isinstance(rule[x], (float,int)) and math.isfinite(rule[x]) for x in ("min","max") if x in rule), "Invalid range "+key)
+        require(key in metrics and isinstance(rule,dict) and rule.get("unit") and rule.get("name") and any(x in rule for x in ("min", "max")), "Invalid limit "+key)
+        require(all(type(rule[x]) in (float,int) and math.isfinite(rule[x]) for x in ("min","max") if x in rule), "Invalid range "+key)
         require(rule.get("min",-math.inf) <= rule.get("max",math.inf), "Reversed range "+key)
+    for field in ("exemptions","probes"):
+        require(isinstance(brief.get(field,{}),dict), "Use an object for "+field)
     for key, reason in brief.get("exemptions", {}).items():
         require(key in metrics and key not in brief["limits"] and isinstance(reason,str) and reason.strip(), "Invalid exemption "+key)
     probe_source=(args.probe_dir or KIT/"probes").resolve()
     probe_files={}
     for key,spec in brief.get("probes",{}).items():
+        require(isinstance(spec,dict) and isinstance(spec.get("script"),str), "Supply a script for "+key)
         require(key in metrics and key.split(".")[0] in native.PASSES and key not in brief.get("exemptions",{}),
                 "Bind each operator probe to an in-scope numbered pass check")
         script=local(probe_source,spec["script"])
@@ -236,7 +243,7 @@ def validate(root,folder,state,stages):
         if full in brief["limits"] and flag=="pass":
             rule=brief["limits"][full]
             m=test["measurement"]
-            require(m["name"]==rule["name"] and m["unit"]==rule["unit"] and isinstance(m["value"],(int,float)) and math.isfinite(m["value"]),"Metric identity or unit differs")
+            require(m["name"]==rule["name"] and m["unit"]==rule["unit"] and type(m["value"]) in (int,float) and math.isfinite(m["value"]),"Metric identity or unit differs")
             if not rule.get("min",-math.inf)<=m["value"]<=rule.get("max",math.inf):
                 failed.append(full)
     instruments={}
@@ -328,7 +335,10 @@ def validate(root,folder,state,stages):
             save(eventpath,event)
             state["knowledge_outbox"]={"path":eventpath.relative_to(root).as_posix(),"sha256":digest(eventpath)}
             hist["knowledge_event"]=event["id"]
-    state.update(candidate=candidate,pending=None,request_sha256=None,phases={})
+    # A rejected delivery ZIP is useful evidence. Its parent USDZ remains the
+    # working asset for both editorial retries and rewinds to modeling passes.
+    working_asset=old if failed and g["id"]=="film" else candidate
+    state.update(candidate=working_asset,pending=None,request_sha256=None,phases={})
     state["history"].append(hist)
     save(root/"state.json",state)
     return hist
@@ -358,6 +368,12 @@ def scout_proof(root, folder, room, req, scout):
 
 
 def build_proof(root, room, req, build):
+    require(isinstance(build.get("builder"),str) and build["builder"].strip(), "Supply a builder identity")
+    if "knowledge" in req:
+        available={card["id"] for card in req["knowledge"]["techniques"]}
+        used=build.get("techniques_used")
+        require(isinstance(used,list) and all(isinstance(k,str) and k in available for k in used),
+                "List the retrieved techniques used in techniques_used, or supply an empty list")
     p = local(root,build["candidate"])
     old = req["candidate"]
     require(p.is_relative_to(room) or (old and build["candidate"] == old["path"]), "Build must return its own artifact or the admitted parent")
@@ -503,7 +519,8 @@ def main():
             summary["open_findings"]=state["open_findings"]
             summary["accepted_passes"]=[s for s in native.PASSES if s in state["accepted"]]
             if "finish" in state["accepted"]:
-                summary["asset"]=read(root/state["accepted"]["finish"]["attempt"]/"build.json")["candidate"]
+                latest=next(k for k in ("closeups","runtime","finish") if k in state["accepted"])
+                summary["asset"]=read(root/state["accepted"][latest]["attempt"]/"build.json")["candidate"]
             print(json.dumps(summary,indent=2))
             if args.action in ("run","resume") and state["status"] not in ("ready","complete"):
                 return 3

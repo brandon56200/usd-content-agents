@@ -83,4 +83,14 @@ An attempt records the original request, pre-edit findings, prompts, session log
 
 Use `status` to find the accepted passes, USDZ path, delivery candidate, active checkpoint and open findings. Use `resume` after fixing a tool outage or interrupted process. Completed phases are reused by hash. Supply changed observations or a revised use contract in a new versioned run, with the prior receipts and package in the inputs if useful. A blocked run returns exit code 3. A command or integrity error returns nonzero with the attempt intact. Per-run locks serialize asset edits. `python extensions/real2sim/batch.py runs/a runs/b --jobs 2` runs independent initialized assets with bounded concurrency. Provider billing limits belong to your execution environment.
 
-The historical forklift was refined manually. The automated controller is tested with synthetic runs, including a late regression and a repair. Qualification on a previously unseen specimen requires a live run against the selected providers and independent physical or visual measurements. Run the offline tests with `python -m unittest discover -s extensions/real2sim -p 'test_*.py'`.
+## Offline pre-deployment check
+
+From the checkout root, use the Python 3.12 environment intended for deployment. This command compiles the extension and both CLI integration modules, runs the unit and functional tests, and requires the CPU-only OpenUSD tests to execute.
+
+```bash
+python extensions/real2sim/check_offline.py --require-openusd
+```
+
+The suite drives intake, all eight passes, runtime verification and delivery with disposable files and stand-in agent and render processes. It tests repair routing, worker interruptions and receipts, retry limits, independent measurement failures, evidence integrity, knowledge publication recovery, and the asset inside the final ZIP. The CPU tests reopen NVIDIA's bundled lightbulb USDZ and measure it against a passing and a deliberately wrong reference. It requires no model login, renderer, GPU or cloud connection. On a machine with only Python and Git, omit `--require-openusd` to run the controller suite and see explicit skips for the CPU USD cases.
+
+On the L4, `content-workflow-cli real2sim doctor --probe` is a separate live check of provider authentication and OVRTX readiness. A new specimen still requires a live run to evaluate the quality of its reconstruction and physical behavior.

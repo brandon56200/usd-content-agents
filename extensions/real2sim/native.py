@@ -81,7 +81,7 @@ def session(request, role, room, brief):
     text = prompt(request, role, room)
     (room / "prompt.txt").write_text(text, encoding="utf-8")
     answer = room / "answer.json"
-    cmd = ["codex", "exec", "--ephemeral", "--sandbox", "workspace-write", "--cd", str(room)]
+    cmd = ["codex", "exec", "--ephemeral", "--skip-git-repo-check", "--sandbox", "workspace-write", "--cd", str(room)]
     if brief.get("model"):
         cmd += ["--model", brief["model"]]
     if brief.get("reasoning_effort"):
@@ -107,7 +107,10 @@ def canonical_files(folder, parent, candidate, backend, views):
                 "Native render refers to a different " + key)
     require(payload["backend_alias"] == backend and payload["render_metadata"]["views"] == list(views),
             "Native render views or engine differ from the request")
-    require(len(payload["images"]) == len(views) == len(payload["camera_records"]), "Incomplete native view set")
+    for field in ("images","camera_records","render_responses"):
+        records=payload[field]
+        require(len(records)==len(views) and len({Path(r["path"]).resolve() for r in records})==len(views),
+                "Incomplete or duplicated native view records: "+field)
     require(not payload["dependencies"], "The modeling candidate must include its external dependencies inside the USDZ")
     bindings = [payload["render_report"], *payload["images"], *payload["camera_records"],
                 *payload["render_responses"], payload["usd_cli_command_receipt"], payload["usd_cli_receipt_checkpoint"]]
@@ -117,7 +120,6 @@ def canonical_files(folder, parent, candidate, backend, views):
         require(path.is_relative_to(folder.resolve()) and path.is_file() and digest(path) == binding["sha256"],
                 "Missing, changed or foreign native evidence: " + path.name)
         files.append(path)
-    require(len({item["path"] for item in payload["images"]}) == len(views), "Duplicate NVIDIA image")
     return files
 
 
