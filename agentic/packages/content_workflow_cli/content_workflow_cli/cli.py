@@ -180,12 +180,25 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
 
+def _handle_real2sim(args: argparse.Namespace) -> int:
+    from .entrypoint import run_real2sim
+
+    return run_real2sim(args.extension_args)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog=CLI_NAME,
         description="Run agentic asset workflows with usd-cli scene operations.",
     )
     subparsers = parser.add_subparsers(dest="command")
+
+    real2sim = subparsers.add_parser(
+        "real2sim", help="Run this fork's eight-pass observation-to-USD extension.",
+        description="Actions: doctor, passes, init, next, run, resume, status. Use an action followed by --help for options.",
+    )
+    real2sim.add_argument("extension_args", nargs=argparse.REMAINDER)
+    real2sim.set_defaults(handler=_handle_real2sim)
 
     convert_to_usd = subparsers.add_parser(
         "convert-to-usd",

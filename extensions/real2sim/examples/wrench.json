@@ -1,0 +1,53 @@
+{
+  "asset": "Fixed open-end wrench · one observed specimen",
+  "task": "Reproduce the individual tool for close inspection and demonstrate seating, turning and withdrawal on an independent hex fixture.",
+  "runtime": "Target rigid-body simulator and USD viewer; record actual versions in the run",
+  "deliverables": [
+    "Editable source and portable asset",
+    "Independent evidence and the agreed inspection media"
+  ],
+  "use_contract": {
+    "required": [
+      "Jaw fit and first contact",
+      "Rigid grasp and handle rotation",
+      "Legibility of marks visible in the reference"
+    ],
+    "out_of_scope": [
+      "Adjustable jaws",
+      "Elastic bending, torque rating and fracture"
+    ],
+    "positive": "Fit a measured go gauge between the flats and engage the specified hex at the recorded approach.",
+    "negative": "Attempt to pass a known oversize no-go gauge through the same gap.",
+    "acceptance": [
+      "Confirm go/no-go engagement and clearance on measured fixtures and register to both faces at working distance."
+    ]
+  },
+  "environment": "Set worker tool paths, fixture files and compute budget. Use environment variables for credentials.",
+  "limits": {
+    "contact.profiles": {
+      "name": "Worst absolute jaw-flat first-hit error",
+      "unit": "mm",
+      "min": 0,
+      "max": 0.25
+    }
+  },
+  "exemptions": {},
+  "max_repairs": 3,
+  "worker_timeout_s": 3600,
+  "stage_witnesses": {
+    "intake": "Identify this fixed open-end wrench, measure jaw opening and handle length, and record both faces. A nominal size stamped on it is an identity clue; a gauge establishes the opening.",
+    "baseline": "Measure length, head thickness and jaw opening independently. Look through the opening in a head-on view and inspect the head-to-handle section edge-on.",
+    "registration": "Register the jaw flats, throat, offset head and stamp against face and edge views. Hold the camera fixed to see whether the jaw was really corrected.",
+    "relief": "A chipped jaw corner changes the silhouette; hairline polishing changes the highlight. Test the working flats with clay and a grazing strip light, then repeat the gauge-fit check.",
+    "affordance": "Apply handle rotation with the jaw engaged on a separate hex fixture; compare the resulting contact/rotation with an oversized hex that cannot enter. The fixed wrench has one body and no actuation.",
+    "placement": "Slide the jaws onto a fixture at several approach angles. Check root fillets against the hex corners and the table under the handle. The engraved mark must stay seated on its face.",
+    "parts": "A fixed wrench can be one continuous forging with an engraved region. The gap between its jaws is real empty space. A selectable stamp should not become a loose rigid body.",
+    "contact": "Probe both jaw flats and empty throat in the cooked collider. Try a go/no-go hex pair and observe first contact, engagement and withdrawal.",
+    "finish": "Follow the directional polish across the jaw and the rougher handle. Check engraving depth and readability and keep highlights from traveling through the stamped letters incorrectly.",
+    "runtime": "Import the standalone wrench and two independent hex fixtures in a clean scene. Move the wrench manually; confirm its jaw collision and metal shading survive import.",
+    "closeups": "Inspect jaw tips as they seat on the hex. If an edge flashes, hold the geometry and camera still, then change light and sampling to distinguish normal defects from aliasing.",
+    "film": "Show the same fixed wrench approaching, seating, turning and withdrawing from its tested fixture, with the jaw opening visible. If the brief requests stills, show equivalent ordered views."
+  },
+  "limit_basis": "Illustrative starting tolerance for this example. Confirm the chosen limit against reference uncertainty, feature size and the actual use before signing or running the brief.",
+  "specimen_id": null
+}

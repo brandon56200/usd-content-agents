@@ -1,0 +1,51 @@
+{
+  "asset": "Whole apple · one observed specimen",
+  "task": "Reproduce one intact apple for a close visual orbit and gentle rigid-body placement on a measured tray.",
+  "runtime": "Target rigid-body simulator and USD viewer; record actual versions in the run",
+  "deliverables": [
+    "Editable source and portable asset",
+    "Independent evidence and the agreed inspection media"
+  ],
+  "use_contract": {
+    "required": [
+      "Specimen-specific asymmetry, skin and stem",
+      "Observed resting orientation and support height"
+    ],
+    "out_of_scope": [
+      "Squeezing, bruising, cutting, flesh properties and fracture"
+    ],
+    "positive": "Place the apple in the measured orientation; compare its settled pose and height with the reference trial.",
+    "negative": "Lower the tray to create a measured air gap. The separated pair should report zero contact before the apple reaches it.",
+    "acceptance": [
+      "Compare the held-out outline, relit skin and independent settled pose for the same specimen."
+    ]
+  },
+  "environment": "Set worker tool paths, fixture files and compute budget. Use environment variables for credentials.",
+  "limits": {
+    "contact.placement": {
+      "name": "Absolute settled-height error versus matched tray trial",
+      "unit": "mm",
+      "min": 0,
+      "max": 2
+    }
+  },
+  "exemptions": {},
+  "max_repairs": 3,
+  "worker_timeout_s": 3600,
+  "stage_witnesses": {
+    "intake": "Keep one apple at one ripeness and time point. Photograph stem, calyx and both cheeks with scale. Weigh it for a physical placement task. A photo-only submission leaves stiffness unknown.",
+    "baseline": "Fit height, two equatorial widths and the stem/calyx depressions. Compare top and side silhouettes in clay; check that the apple rests at the observed orientation.",
+    "registration": "Lock the stem and calyx axis, cheek lobes and a distinct lenticel cluster. An over-round body can match a red patch in front view while missing its profile at 90°.",
+    "relief": "Show the lip of the stem cavity in clay and skin wax under a moving highlight. Treat a blush or bruise as color unless the views establish a dent. Keep tiny speckles from becoming bumps by default.",
+    "affordance": "For gentle placement, release the apple on an observed support and compare settling or rolling from two orientations. A squeeze claim additionally needs a measured force–indentation and unloading trace at the stated conditions.",
+    "placement": "Section the stem attachment and stem well. Put the fruit in its tray, rotate it, and check that it sits on the skin at each observed rest pose while the stem remains attached.",
+    "parts": "For an intact apple, distinguish skin appearance, stem and calyx landmarks. Model interiors for a slicing task only with cross-section evidence; an exterior-only asset can retain a closed volume.",
+    "contact": "Probe base and cheeks against the measured profile; place the fruit on its support and check settle height. For squeezing, compare the force curve and recovery separately; a correct first-contact point cannot establish softness.",
+    "finish": "Track the moving wax reflection across the red-to-green blush. Check pore size, irregular spacing and wrap at the seam. Compare shade and diffuse light to keep the blush from carrying baked glare.",
+    "runtime": "Import two apple instances on a tray. Check scale, orientation, material color space, mass and contact if in scope. Reset one fruit and verify the other instance remains independent.",
+    "closeups": "Inspect the stem junction and the skin as the apple rolls slowly under a broad light. Compare a static crop to adjacent frames to separate noisy rendering from real skin texture.",
+    "film": "Deliver calibrated inspection views and a brief placement take if requested. Attach the physical scope to the asset so a rigid-placement demo cannot be mistaken for a validated squeeze or cutting model."
+  },
+  "limit_basis": "Illustrative starting tolerance for this example. Confirm the chosen limit against reference uncertainty, feature size and the actual use before signing or running the brief.",
+  "specimen_id": null
+}

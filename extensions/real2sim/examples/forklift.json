@@ -1,0 +1,51 @@
+{
+  "asset": "Example forklift • replace with the exact unit and configuration",
+  "task": "Example scope: turn and reverse, lift, carry and set down a separate 65 kg test pallet, and show the same mechanisms in a silent demo.",
+  "deliverables": [
+    "Editable model and material sources",
+    "Portable articulated USD and target-runtime controls",
+    "Independent acceptance evidence and residual register",
+    "Path-traced silent 1080p demo"
+  ],
+  "runtime": "Set the exact Isaac Lab / Isaac Sim build, physics backend, solver device and renderer on the worker host.",
+  "environment": "Replace this with the local paths or command wrappers for the USD tools, available renderer, and target simulator. Identify credentials by environment-variable name only. State allowed services, compute allocation and spend ceiling.",
+  "release_policy": "Only release claims evidenced for this input unit; retain provisional hidden mechanisms. The example numerical limits below are proposed task tolerances. Set them before fitting, from the intended interaction and measurement resolution.",
+  "limits": {
+    "affordance.phases": {
+      "name": "vertical full-stroke fork-top error versus serial plate",
+      "unit": "mm",
+      "min": 0,
+      "max": 20
+    },
+    "contact.profiles": {
+      "name": "worst absolute first-hit error on designated working surfaces",
+      "unit": "mm",
+      "min": 0,
+      "max": 3
+    },
+    "film.integrity": {
+      "name": "audio streams in delivered silent demo",
+      "unit": "count",
+      "min": 0,
+      "max": 0
+    }
+  },
+  "exemptions": {},
+  "max_repairs": 3,
+  "worker_timeout_s": 3600,
+  "specimen_id": null,
+  "use_contract": {
+    "required": [
+      "Steering and staged lift",
+      "Carry and release the independent test pallet"
+    ],
+    "out_of_scope": [
+      "Rated-load certification"
+    ],
+    "positive": "Engage the configured pallet with both forks and measure lift and release.",
+    "negative": "Repeat off the fork axis with no pallet attachment.",
+    "acceptance": [
+      "The stage ordering, load clearance and first contact satisfy the source-supported bounds."
+    ]
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "asset": "One observed specimen · appearance-only study",
+  "task": "Release a relightable, scale-referenced visual asset for orbiting and close inspection in a named viewer.",
+  "runtime": "Target USD viewer; record version, color management and renderer.",
+  "deliverables": [
+    "Editable model and portable viewer asset",
+    "Matched and held-out inspection views under two lights",
+    "Evidence, scale uncertainty and excluded physical properties"
+  ],
+  "use_contract": {
+    "required": [
+      "True-to-evidence silhouette, visible surface regions and readable markings where present",
+      "Stable, relightable appearance at the signed inspection distance"
+    ],
+    "out_of_scope": [
+      "Rigid contact, loads, internal actuation and deformation"
+    ],
+    "positive": "From a reserved camera and a changed light direction, landmarks and material boundaries stay on the same places on the specimen.",
+    "negative": "Move the light with the camera fixed. A specular highlight moves; a permanent mark remains registered to the surface.",
+    "acceptance": [
+      "Reproduce held-out orientation and discriminating feature placement within the uncertainty recorded before fitting.",
+      "Confirm that an independently moved light produces the expected change in reflected highlights."
+    ]
+  },
+  "environment": "Set worker tool paths, fixture files and compute budget. Use environment variables for credentials.",
+  "limits": {},
+  "exemptions": {
+    "contact.profiles": "This release promises visual inspection and relighting. There are no physical contact or solver claims.",
+    "contact.positive_negative": "This release promises visual inspection and relighting. There are no physical contact or solver claims.",
+    "contact.placement": "This release promises visual inspection and relighting. There are no physical contact or solver claims."
+  },
+  "max_repairs": 3,
+  "worker_timeout_s": 3600,
+  "specimen_id": null
+}

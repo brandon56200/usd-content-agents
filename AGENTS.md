@@ -49,6 +49,7 @@ secrets.
 | User goal | Default root skill or command |
 |---|---|
 | General setup and routing | `.codex/skills/quickstart` or `.claude/skills/quickstart` |
+| Reconstruct an observed asset through the eight Real2Sim passes | `.agents/skills/real2sim-eight-pass/SKILL.md` and `content-workflow-cli real2sim` |
 | Prepared agentic workflow | `content-workflow-cli` |
 | Material authoring | `content-workflow-material` |
 | Texture authoring | `content-workflow-texture` and its focused `texture prepare` through `texture publish` operations |

@@ -1,0 +1,162 @@
+{
+  "version": 2,
+  "stages": [
+    {
+      "id": "intake",
+      "title": "Intake · Identify the specimen and the promise",
+      "short": "Observation brief",
+      "correction": "Decide which real object, state, dimensions and actions the asset must reproduce. Define where the evidence runs out before an attractive guess becomes a requirement.",
+      "pitfall": "Combining convenient photos of different specimens or states into one imaginary object. Treating a product description, a shadow, or an unreadable mark as a measurement.",
+      "method": "Index originals, source regions, timestamps, light, scale references and pose. Separate observation, documented specification, inference and unknown. Reserve fresh views or trials for evaluation. Record the intended closest view, target runtime, one positive case and one case that ought to fail.",
+      "checks": {
+        "identity": "Identify specimen or population, state, orientation and scale anchor. Record measurement uncertainty and any ambiguity.",
+        "coverage": "Map source coverage by region, state, view and lighting. Label independently held evidence, fitted observations and gaps.",
+        "intent": "Declare observable uses, conditions, exclusions and evidence needed for each consequential claim. Define the release media."
+      }
+    },
+    {
+      "id": "baseline",
+      "title": "Pass 1 · Establish scale, volume and coordinates",
+      "short": "Metric baseline",
+      "correction": "Replace the rough visual likeness with an editable object of the right size, orientation, massing and rest state. Make it possible to place the object consistently.",
+      "pitfall": "A plausible outline from one angle hides wrong thickness, hollow space or scale. A finished texture draws attention away from a wrong base shape.",
+      "method": "Use a measured model, registered views or a dimension-constrained reconstruction according to input quality. Inspect a plain material. Check at least two independently supported dimensions or explicitly bound the unconstrained axis. Export and reopen in a fresh scene.",
+      "checks": {
+        "package": "Reopen the asset and check scale units, axes, origin, resource resolution and intended rest state.",
+        "shape": "Compare primary spans, depth, cross-sections, silhouette and meaningful openings in multiple views; mark unsupported regions.",
+        "first_action": "Perform the simplest promised use or viewing operation from a known start and confirm the result after reset or reimport."
+      }
+    },
+    {
+      "id": "registration",
+      "title": "Pass 2 · Align geometry to repeatable observations",
+      "short": "Registered fit",
+      "correction": "Correct where features sit relative to one another. Separate errors in the camera, scale and object pose from errors in the model.",
+      "pitfall": "Moving the camera or repainting a patch can make one hero view line up while the reverse face and depth remain wrong.",
+      "method": "Lock evaluation cameras and light settings. Mark landmarks at several depths plus negative space; compare the parent and candidate at identical resolution. Use a second viewpoint to diagnose disagreements and an untouched observation when possible. Inspect readable markings at their true scale.",
+      "checks": {
+        "matched": "Provide same-camera source, parent and candidate views with annotated residuals, units or image scale and picking uncertainty.",
+        "orbit": "Inspect intermediate and opposite views for drift, asymmetry, openings, marks and seams. Track partial and unsupported findings.",
+        "preserve": "Repeat first-use and scale checks after registration. Disclose camera reuse and leaks into the fitting set."
+      }
+    },
+    {
+      "id": "relief",
+      "title": "Pass 3 · Give surface detail the right physical depth",
+      "short": "Surface depth",
+      "correction": "Assign each feature to the representation that makes it behave correctly under light, motion and close inspection: silhouette geometry, fine relief, reflectance or pigment.",
+      "pitfall": "A photograph painted on a smooth shell makes missing material look flat. Embossing every color change produces the opposite error. Baking a highlight into color makes the light stick to the object.",
+      "method": "At the intended working distance compare clay, diffuse color and relief under two moving or opposed lights. Track marks through an orbit and a representative interaction. Calibrate feature scale and displacement sign. Use a measured profile where available; record an upper bound where depth cannot be resolved.",
+      "checks": {
+        "relief": "Show representative raised, recessed and optically flat features under relighting. Explain the chosen geometry, normal, roughness or color channels.",
+        "motion": "In a moving view or moving light, verify which features alter silhouette or highlights and which stay attached as pigment.",
+        "task": "Exercise the task-facing surface at its intended scale. Check that added relief preserves mating, support or the relevant visual contour."
+      }
+    },
+    {
+      "id": "affordance",
+      "title": "Pass 4 · Establish cause and effect",
+      "short": "Interaction response",
+      "correction": "Make the required input produce the right response over time, through an external interaction, a passive material response or an internal mechanism, as appropriate.",
+      "pitfall": "Playing a convincing animation or reaching the last pose can conceal wrong constraints, fabricated joints, incorrect stiffness or a load that was secretly attached.",
+      "method": "Describe actor, input, initial state, responder, intervening contacts and observable outcome. Alter one input and compare time history, stops, release and reversal where relevant. For an appearance-only contract use the specified viewpoint, relighting or presentation intervention. Qualify any unknown physical behavior.",
+      "checks": {
+        "causal": "Document the causal path for each promised use, identifying physical bodies, visual followers, or optical responses as applicable.",
+        "phases": "Compare start, intervening states, end and response to a changed input against observations or a signed test fixture.",
+        "task": "Demonstrate a positive and a discriminating negative control; an independent object must remain free when the task requires independent contact."
+      }
+    },
+    {
+      "id": "placement",
+      "title": "Pass 5 · Check placement throughout use",
+      "short": "Spatial fit",
+      "correction": "Correct floating features, unintended crossings, blocked openings and wrong attachments in every relevant pose, including contact with other objects.",
+      "pitfall": "Checking a neutral exterior view hides parts crossing during motion, and nearest-surface distance can mistakenly clear a feature attached to the wrong host.",
+      "method": "Identify intended support, clearance, mating and graphic offsets. Inspect sections and signed gaps at rest and across relevant states. For one continuous body, audit self-intersections, attached features, support and clearance to the fixture. Sample rapidly changing intervals more densely. Record the denominator and worst case.",
+      "checks": {
+        "register": "Classify intended contact, free clearance, disconnected features and unreviewed regions. State sign convention and measurement uncertainty.",
+        "sweep": "Inspect interfaces in task poses and intermediate configurations, including object–fixture placement; show the worst pose in section.",
+        "followers": "Verify feature attachment and relative transforms through use. For a single body, track its attached markings/features and rigid integrity."
+      }
+    },
+    {
+      "id": "parts",
+      "title": "Pass 6 · Represent physically meaningful structure",
+      "short": "Part structure",
+      "correction": "Choose a decomposition that supports the promised use. Distinguish a physical part, a material region and a modeling fragment. Decide what actually needs an interior.",
+      "pitfall": "A high mesh count can disguise a hollow assembly. Splitting a continuous object along every color boundary invents moving parts and falsely suggests knowledge of its interior.",
+      "method": "Map labeled regions across observations to bodies, parts, interfaces and material areas. Pick those regions in the reopened asset. Check visible openings, backs and cavities. Introduce a distinct internal constituent only when evidence and the task require it. Record opaque or unseen volume assumptions.",
+      "checks": {
+        "correspondence": "Link representative source regions to stable component or material identifiers and selectable geometry; support one-to-many relationships.",
+        "interior": "Explain how closures, openings, cavities and any required internal structure are represented. Document what is unseen or outside the task.",
+        "service": "Verify structural consistency in the relevant states. A single-body asset can pass by preserving a continuous body, distinct surface regions and attachment under the task."
+      }
+    },
+    {
+      "id": "contact",
+      "title": "Pass 7 · Match the simulation contact surface",
+      "short": "Collision and contact",
+      "correction": "Make objects touch, pass through openings, support each other and release where the observed shapes and intended task predict.",
+      "pitfall": "A cheap convex hull fills an open jaw or bridges a recess. A visually convincing surface says little about the engine’s first contact or the force needed to deform it.",
+      "method": "Compare the visible surface, authored proxy and engine-cooked shape. Probe the working surface and a deliberately empty region. Run a fit and a near miss, inspect actual contact pairs and compare probe scale to feature width. For compliant tasks measure deformation, recovery and range separately from contact onset.",
+      "checks": {
+        "profiles": "Measure signed first-hit offsets at task-critical locations against the visible or measured surface. For visual-only delivery, scope physical checks explicitly.",
+        "positive_negative": "Run an expected contact and expected clearance, or separate positive/negative task trials. Record setup, uncertainty, contact outcomes and any excluded behavior.",
+        "placement": "Reference and place independent instances with the intended support or interacting objects. Check stability, repeatability and solver sensitivity to the extent required."
+      }
+    },
+    {
+      "id": "finish",
+      "title": "Pass 8 · Calibrate appearance under changing light",
+      "short": "Material fidelity",
+      "correction": "Make color, gloss, microstructure, markings and boundary treatment convincing over the whole asset at its promised viewing distance.",
+      "pitfall": "One flattering render hides stretched UVs, tiled damage, seams, baked illumination, smeared text or surfaces made universally glossy. A photoreal material swatch can still be wrong on the actual shape.",
+      "method": "Register markings and spatially varying finish to the source, check texel scale, seams, normals and color continuity at grazing angles, then move the light and camera. Compare separately the untouched, handled and worn regions where relevant. Check adjacent geometry and contact surfaces after appearance edits.",
+      "checks": {
+        "surface": "Review each material family in matched light and at least one independent light or environment; inspect highlights, color, mapping and readable text where present.",
+        "profiles": "Verify material boundaries, edge geometry and feature scale at the closest promised view and the normal use distance.",
+        "regression": "Re-run the tests affected by surface or geometry changes and document remaining approximation on the sealed candidate."
+      }
+    },
+    {
+      "id": "runtime",
+      "title": "Delivery · Reopen in the target runtime",
+      "short": "Runtime verification",
+      "correction": "Establish that the actual asset works after export in the environment where someone will use it.",
+      "pitfall": "Validating the authoring scene, a baked replay or a surrogate collider can hide missing resources, changed units or behaviors that disappear after import.",
+      "method": "Start a clean target scene, reference the packaged asset, inspect bindings, materials, units and default state, and exercise the promised use from fresh inputs. Repeat with a second instance. Record engine build, fixture and exact artifact hash. For visual-only tasks check rendering and manipulation in the named viewer.",
+      "checks": {
+        "portable": "Load the release through its public entry point. Verify resources, scale, origin, material interpretation, instance isolation and default pose.",
+        "live": "Apply fresh input in the chosen viewer or simulator and compare measured or observed outputs with a replay, baseline or reference.",
+        "native": "Record native checks and independent task results for the exact package, including warnings, device, mode and unresolved limits."
+      }
+    },
+    {
+      "id": "closeups",
+      "title": "Delivery · Inspect at the actual use distance",
+      "short": "Close-up review",
+      "correction": "Find errors that become visible only at the intended inspection scale, lighting or frame rate. Decide whether the cause belongs to geometry, material, simulation or capture.",
+      "pitfall": "An orbit thumbnail hides a bad edge, detached detail or temporal shimmer. Repeated beauty renders waste time when a section, fixed-pose sequence or relight would isolate the cause.",
+      "method": "Select high-salience surfaces and the contact/interaction users will inspect. Match a source crop, test at delivery resolution and compare adjacent frames under controlled changes. Inspect the neighboring part, feature or support after every local fix. Defer the expensive render until the crop works.",
+      "checks": {
+        "reference_fit": "Compare the view at intended output scale with an identified source crop. Separate contour, material or illumination using a discriminating test.",
+        "temporal": "Check a short motion or light sweep; isolate sampling noise with a fixed-pose comparison if needed. A still-only release can use diagnostic frames.",
+        "neighbors": "Inspect adjacent detail and the nearest working or support surface. Repeat affected previous checks."
+      }
+    },
+    {
+      "id": "film",
+      "title": "Delivery · Prove the use and seal the handoff",
+      "short": "Demo and release",
+      "correction": "Deliver a reproducible asset and a demonstration that accurately shows what the accepted model can do.",
+      "pitfall": "Cropping out a defect can be mistaken for fixing the asset. An impressive video can show motions unavailable to the user, and a verified model can be paired with the wrong media file.",
+      "method": "Choose the deliverable in the brief: a film, inspectable turntable, still set or interactive witness. Trace demonstration poses to the tested asset. Check visibility and continuity, then decode or reopen the finished media. Bind package, provenance, editable route, tests, residuals and demonstration to their hashes.",
+      "checks": {
+        "story": "Show the intended appearance or use clearly at a meaningful scale. Keep known asset limitations in the issue ledger when editorial hides them.",
+        "integrity": "Verify the requested medium end to end: decode motion media, inspect exported stills or exercise viewer controls. Check file identity against the source and brief.",
+        "handoff": "Deliver the exact asset, editable route, agreed media, required runtime inputs, evidence and limitations. Identify demonstrated and unknown capabilities."
+      }
+    }
+  ],
+  "review_policy": "Select witnesses by task, observable evidence and intended output scale. Each gate records the correction, shortcut and proof. An unobservable required property requests evidence; an excluded claim remains outside the release."
+}

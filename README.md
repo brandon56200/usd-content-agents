@@ -1,5 +1,7 @@
 # USD Content Agents
 
+This fork adds an [eight-pass Real2Sim workflow](extensions/real2sim/README.md) for turning observations into an editable, audited USD asset. Run `content-workflow-cli real2sim passes` to inspect the pass prompts.
+
 ![USD Content Agents workflow overview from geometry through validation](assets/images/usd_content_agents_overview.png)
 
 ![Four frames from robot-learning polish training on the generated keyboard](assets/images/keyboard_typing_rl_polish_4frame_strip.png)

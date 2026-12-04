@@ -1,0 +1,534 @@
+{
+  "schema": 1,
+  "specimen_id": "toyota-8fgcu25-49485",
+  "origin": "Toyota 8FGCU25, serial 49485",
+  "cards": [
+    {
+      "id": "separate-unit-and-state",
+      "title": "Split the source pack by specimen and state",
+      "stages": [
+        "intake",
+        "baseline"
+      ],
+      "tags": [
+        "general",
+        "identity",
+        "sources",
+        "state"
+      ],
+      "trigger": "Several beautiful views disagree about shape or part location.",
+      "method": "Group originals by specimen, configuration, service state and moving accessories. Use the plate or another identity anchor; record what came only from family literature.",
+      "verify": "Compare stable landmarks inside each group and show which claim each source can actually establish.",
+      "limits": "A matching catalog number does not establish this specimen’s options or wear.",
+      "case_note": "Open-hood and closed-hood images described different states of serial 49485.",
+      "evidence": [
+        "evidence/intake/AGENT_HANDOFF.md",
+        "evidence/intake/agent-brief.json"
+      ]
+    },
+    {
+      "id": "marking-or-display",
+      "title": "Separate a permanent marking from an instrument state",
+      "stages": [
+        "intake",
+        "registration",
+        "finish"
+      ],
+      "tags": [
+        "text",
+        "markings",
+        "label",
+        "stamp",
+        "display"
+      ],
+      "trigger": "A label or readout is being transcribed from low-resolution imagery.",
+      "method": "Keep the original crop, rectify its perspective, annotate legible characters and classify static lettering versus changeable display values.",
+      "verify": "Reopen the packaged asset and inspect the characters from the matched camera; keep uncertain glyphs explicitly unknown.",
+      "limits": "A manual identifies possible controls but cannot establish a particular readout in the photograph.",
+      "case_note": "The serial plate and the scale display required different handling.",
+      "evidence": [
+        "evidence/intake/markings.csv",
+        "evidence/registration/original-review-text.txt"
+      ]
+    },
+    {
+      "id": "fallback-on-registration",
+      "title": "Test photo registration before trusting a scan",
+      "stages": [
+        "baseline",
+        "intake"
+      ],
+      "tags": [
+        "general",
+        "reconstruction",
+        "camera",
+        "scale"
+      ],
+      "trigger": "A sparse or repetitive photo set produces inconsistent camera poses.",
+      "method": "Check common feature tracks, view coverage and measured scale. Build a dimension-constrained editable baseline when the scan cannot support the visible envelope.",
+      "verify": "Reopen the geometry, compare multiple silhouettes and label inferred surfaces.",
+      "limits": "A fallback still requires scale evidence for metric claims.",
+      "case_note": "The stationary exterior subset was insufficient for a consistent scan; dimensions and photo outlines supplied the baseline.",
+      "evidence": [
+        "evidence/intake/AGENT_HANDOFF.md",
+        "evidence/baseline/original-review-text.txt"
+      ]
+    },
+    {
+      "id": "locked-landmarks",
+      "title": "Lock the camera and measure more than one landmark",
+      "stages": [
+        "registration",
+        "baseline"
+      ],
+      "tags": [
+        "general",
+        "geometry",
+        "silhouette",
+        "camera"
+      ],
+      "trigger": "A revision looks better, but scale, pose and camera could all explain it.",
+      "method": "Align stable landmarks on multiple depths. Freeze lens, crop and resolution, then compare the same points on parent and candidate plus a second view.",
+      "verify": "Report signed image-space residuals, picking uncertainty and unseen surfaces. Keep tip and root measurements separate.",
+      "limits": "A camera used to guide edits becomes a regression view; reserve fresh observations for independent evaluation.",
+      "case_note": "The fork-shank error fell from about 30 to 4 pixels even though the tip was already close.",
+      "evidence": [
+        "evidence/registration/camera-fit.json",
+        "evidence/registration/original-review-text.txt"
+      ]
+    },
+    {
+      "id": "relight-clay",
+      "title": "Use clay and opposed lights to classify a surface mark",
+      "stages": [
+        "relief",
+        "finish",
+        "closeups"
+      ],
+      "tags": [
+        "general",
+        "texture",
+        "scuff",
+        "bruise",
+        "paint",
+        "skin"
+      ],
+      "trigger": "A dark mark might be a pit, a change in gloss, pigment or baked shadow.",
+      "method": "Hold geometry, camera and exposure fixed. Compare a plain material, color-only and two opposed grazing lights. Add geometry only where silhouette, parallax or shadow supports the depth.",
+      "verify": "Check that relief survives the plain-material view and a flat discoloration stays registered as the highlight moves.",
+      "limits": "A shaded photograph alone cannot identify damage depth.",
+      "case_note": "Front-tire notches and the seat tear needed real geometry; scuffs on the charcoal entry needed color and sheen.",
+      "evidence": [
+        "evidence/relief/Pass three baseline audit.md",
+        "evidence/finish/visual-signoff.json",
+        "evidence/closeups/director-receipt.json"
+      ]
+    },
+    {
+      "id": "shared-wear-coordinates",
+      "title": "Register color, roughness and relief to the same scar",
+      "stages": [
+        "relief",
+        "finish"
+      ],
+      "tags": [
+        "paint",
+        "steel",
+        "weathering",
+        "corrosion",
+        "surface",
+        "texture"
+      ],
+      "trigger": "Wear slides, ends at a chart seam or forms a pale uniformly glossy island.",
+      "method": "Use a shared surface coordinate system for the material channels. Keep left/right observations distinct and preserve actual part seams. Inspect chart density and wrap at corners.",
+      "verify": "Relight the candidate and compare each side; if vertex relief is claimed, read back changed vertices on the exported model.",
+      "limits": "Keep working contact planes and smooth scuffs intact. A matching normal map alone cannot prove changed geometry.",
+      "case_note": "Each fork received its own registered wear pattern. Continuous casting wear crossed the corner; a real casting joint remained visible.",
+      "evidence": [
+        "evidence/finish/FINAL_ART_NOTES.md",
+        "evidence/finish/visual-signoff.json"
+      ]
+    },
+    {
+      "id": "independent-load",
+      "title": "Test with a free object and a deliberate miss",
+      "stages": [
+        "relief",
+        "affordance",
+        "contact",
+        "runtime"
+      ],
+      "tags": [
+        "general",
+        "contact",
+        "load",
+        "placement",
+        "fit",
+        "grasp"
+      ],
+      "trigger": "A convincing pickup, fit or push could come from parenting or a scripted pose.",
+      "method": "Use an independent body. Measure pose and contact during approach, support, hold, release and withdrawal. Repeat with one changed command and one intentionally bad alignment.",
+      "verify": "Compare the successful trial with the miss, including which surfaces touched and what the independent object did.",
+      "limits": "One light test load cannot establish real load rating, friction or clamping strength.",
+      "case_note": "Both forks supported the 65 kg test pallet. An offset runner could be pushed rather than carried.",
+      "evidence": [
+        "evidence/relief/contact-and-travel.json",
+        "evidence/contact/agent-summary.md"
+      ]
+    },
+    {
+      "id": "trace-driver-follower",
+      "title": "Trace the driver, intermediate member and endpoint together",
+      "stages": [
+        "affordance",
+        "runtime"
+      ],
+      "tags": [
+        "motion",
+        "articulation",
+        "mechanism",
+        "joint",
+        "lift",
+        "linkage"
+      ],
+      "trigger": "The end effector reaches its target while the internal sequence looks suspect.",
+      "method": "Track the controlled member, its follower and the endpoint relative to the base through start, transition, reversal and stop. Test one changed input.",
+      "verify": "Plot their trajectories against observed landmarks. Confirm which member stays fixed in each phase.",
+      "limits": "A matching endpoint can coexist with the wrong internal mechanism. Unseen linkages remain inferred.",
+      "case_note": "The early fork-height curve matched reasonably while both mast stages moved together. Free lift required the carriage to rise first.",
+      "evidence": [
+        "evidence/affordance/Pass 4 implementation brief.md",
+        "evidence/affordance/mechanism-checks.json"
+      ]
+    },
+    {
+      "id": "project-wheel-velocity",
+      "title": "Compare wheel spin with its own path",
+      "stages": [
+        "affordance",
+        "placement"
+      ],
+      "tags": [
+        "wheel",
+        "steering",
+        "rolling",
+        "axle"
+      ],
+      "trigger": "A rolling component turns visually but appears to scrub across the floor.",
+      "method": "Project each hub velocity onto its own rolling and lateral axes and compare longitudinal speed with angular speed times effective radius. Use a fixed floor camera.",
+      "verify": "Check inner and outer paths, reverse and both steering directions. Publish the sampled domain and residual.",
+      "limits": "This observes slip kinematics; it does not identify friction or elastic deformation.",
+      "case_note": "Equal-looking rear steering angles concealed different left/right rolling mismatches.",
+      "evidence": [
+        "evidence/affordance/Pass 4 implementation brief.md",
+        "evidence/affordance/source-comparisons.json"
+      ]
+    },
+    {
+      "id": "sweep-worst-neighbors",
+      "title": "Sweep neighbor pairs through the real motion",
+      "stages": [
+        "placement",
+        "closeups",
+        "contact"
+      ],
+      "tags": [
+        "general",
+        "clearance",
+        "collision",
+        "gap",
+        "fixture",
+        "placement"
+      ],
+      "trigger": "A part clears its obvious neighbor at rest but clips elsewhere during use.",
+      "method": "Broad-scan the assembly, then refine around closest approaches using measured intermediate poses and coupled extremes. Section the worst pair; repeat after each local repair.",
+      "verify": "Record minimum signed gaps, witness points, tested pairs, time resolution and intended-contact exceptions.",
+      "limits": "Sampled poses only establish sampled clearance. Inspect both visible triangles and physics proxies.",
+      "case_note": "The accelerator cleared the revised mat before it cleared the pedestal. P5 later measured an 11.7 mm minimum pedestal gap in tested poses.",
+      "evidence": [
+        "evidence/placement/release-summary.json",
+        "evidence/placement/Pass 5 repair brief.md"
+      ]
+    },
+    {
+      "id": "socket-frame",
+      "title": "Measure each flexible end against its intended socket",
+      "stages": [
+        "placement",
+        "parts",
+        "runtime"
+      ],
+      "tags": [
+        "hose",
+        "cable",
+        "flex",
+        "wire",
+        "terminal",
+        "attachment"
+      ],
+      "trigger": "A line looks attached in one pose or its end lies close to an unrelated wall.",
+      "method": "Track both endpoints and sockets in common coordinates; inspect the rim, entry gland and entire span through coupled motion. Compare live and replay bindings.",
+      "verify": "Measure end-to-fitting distances and check span clearance at the worst pose. Show where the line physically enters the host.",
+      "limits": "A small distance to arbitrary geometry can hide a wrong host; a visual follower alone cannot prove force transfer.",
+      "case_note": "An LPG hose had a roughly 97 mm gap. The scale cable ended inside the roof header and needed a visible gland.",
+      "evidence": [
+        "evidence/parts/terminations.json",
+        "evidence/parts/README.md"
+      ]
+    },
+    {
+      "id": "region-to-physical-part",
+      "title": "Trace source regions to physical parts, then to prims",
+      "stages": [
+        "parts",
+        "baseline"
+      ],
+      "tags": [
+        "general",
+        "decomposition",
+        "assembly",
+        "segmentation",
+        "material"
+      ],
+      "trigger": "Selecting a mesh gives misleading part counts or an opaque shell hides an empty bay.",
+      "method": "Label visible fragments across views, map each to a physical ID, host and motion owner, then to one or more actual prims. Pick those paths in the packaged stage.",
+      "verify": "Use an open state or section if the intended use needs internal structure. Count inferred and unclassified regions explicitly.",
+      "limits": "A continuous forging or fruit skin need not be split into separate bodies along color boundaries.",
+      "case_note": "A front wheel disc used 13 geometry fragments; one chain station combined four plates and two pins. The raised hood exposed a missing bay.",
+      "evidence": [
+        "evidence/parts/physical-correspondence.csv",
+        "evidence/parts/README.md"
+      ]
+    },
+    {
+      "id": "cooked-first-hit",
+      "title": "Probe the collider the engine actually cooked",
+      "stages": [
+        "contact",
+        "runtime",
+        "finish"
+      ],
+      "tags": [
+        "general",
+        "collision",
+        "contact",
+        "fit",
+        "gauge",
+        "rigid"
+      ],
+      "trigger": "Visible surfaces look correct but another object hits early, late or passes through.",
+      "method": "Compare the render mesh, authored shape and engine-cooked first hit. Cast from both sides, account for probe radius, and physically probe occupied and empty space.",
+      "verify": "Report signed error at named surfaces plus a contact case and a clear path. Recheck after mesh-only finish edits.",
+      "limits": "Contact onset does not validate force response or softness. A single ray does not cover an entire shape.",
+      "case_note": "Front-wheel contact moved from roughly 176 mm early to 0.66 mm late at the measured locations. A probe could pass between steering spokes.",
+      "evidence": [
+        "evidence/contact/measurements.json",
+        "evidence/contact/operator-tests.json"
+      ]
+    },
+    {
+      "id": "two-instances",
+      "title": "Reference two independent instances into a clean stage",
+      "stages": [
+        "runtime",
+        "contact",
+        "baseline"
+      ],
+      "tags": [
+        "general",
+        "export",
+        "package",
+        "viewer",
+        "import",
+        "instance"
+      ],
+      "trigger": "The asset works inside its original authoring scene but may bring duplicate fixtures or missing dependencies.",
+      "method": "Use its public default prim in a clean host. Add two instances and an independent support or fixture. Reset or command one while monitoring the other.",
+      "verify": "Check units, references, packaged resources and mode selection. Run the fresh command on the exact asset hash.",
+      "limits": "A static package validator and a replay cover different claims from live dynamics.",
+      "case_note": "Two forklifts settled on a shared floor. Local target-runtime trials and the L4 validation had distinct evidence scopes.",
+      "evidence": [
+        "evidence/contact/agent-summary.md",
+        "evidence/runtime/Final review.md",
+        "evidence/runtime/Local physics verification.json"
+      ]
+    },
+    {
+      "id": "section-the-negative-space",
+      "title": "Section the empty space around the feature",
+      "stages": [
+        "baseline",
+        "registration",
+        "closeups"
+      ],
+      "tags": [
+        "general",
+        "contour",
+        "opening",
+        "recess",
+        "jaw",
+        "clearance"
+      ],
+      "trigger": "Successive detailing improves an insert but the feature is still unconvincing.",
+      "method": "Define the free volume required by the use. Match the source camera, take a cross-section through the surrounding body and trace the contour, tangent and hem before revising the insert.",
+      "verify": "Inspect the section, opposite angle and neighboring geometry. Recheck the intended clearance after restoring the finish.",
+      "limits": "Do not force symmetry or a hidden construction detail without source evidence.",
+      "case_note": "A better tread plate did not make a step. The body itself had to curve inward to provide boot space; the fender then needed to terminate cleanly.",
+      "evidence": [
+        "evidence/runtime/Quick start.md",
+        "evidence/closeups/edge-and-step.log",
+        "evidence/closeups/director-receipt.json"
+      ]
+    },
+    {
+      "id": "fixed-pose-noise",
+      "title": "Hold the pose to distinguish grain from shimmer",
+      "stages": [
+        "finish",
+        "closeups",
+        "film"
+      ],
+      "tags": [
+        "general",
+        "grain",
+        "texture",
+        "noise",
+        "highlight",
+        "rendering"
+      ],
+      "trigger": "A detailed surface looks noisy or unstable in a moving close-up.",
+      "method": "Capture adjacent frames with motion, then freeze pose and camera, hold exposure and change sampling. Compare fine residuals with a broader moving highlight.",
+      "verify": "Inspect the exported shot at delivery scale and normal playback speed. Compare the cabin or surface under more than one light.",
+      "limits": "Higher sampling cannot repair a wrong material, stretched coordinates or faceted geometry.",
+      "case_note": "The seat and lever knobs needed temporal inspection in addition to the material audit.",
+      "evidence": [
+        "knowledge/seed-evidence/sampling-comparison.txt",
+        "evidence/finish/visual-signoff.json",
+        "evidence/finish/FINAL_ART_NOTES.md"
+      ]
+    },
+    {
+      "id": "remove-witness-markers",
+      "title": "Inspect the release with diagnostic overlays stripped",
+      "stages": [
+        "closeups",
+        "runtime",
+        "film"
+      ],
+      "tags": [
+        "general",
+        "diagnostic",
+        "marker",
+        "export",
+        "release"
+      ],
+      "trigger": "A small spike, cylinder or line appears only in a close production camera.",
+      "method": "Find its authored name, transform owner and test purpose. Keep diagnostics in a separate layer, then reopen the exact clean package and inspect all repeated instances.",
+      "verify": "Compare before/after orbits at the affected detail and confirm the measurement still works on the test fixture.",
+      "limits": "Remove only identified helpers; a small valve or genuine fastener can look similar.",
+      "case_note": "Four wheel-rotation witness markers had survived into the hero asset.",
+      "evidence": [
+        "evidence/closeups/edge-and-step.log"
+      ]
+    },
+    {
+      "id": "matched-optics",
+      "title": "Separate true base color from direct light",
+      "stages": [
+        "finish",
+        "closeups",
+        "registration"
+      ],
+      "tags": [
+        "general",
+        "lighting",
+        "color",
+        "scuff",
+        "gloss",
+        "sunlight"
+      ],
+      "trigger": "A dark part looks pale in one photograph, or a crease persists after smoothing the mesh.",
+      "method": "Register the reference camera. Inspect smooth clay and the material under both shade and direct sun; isolate UVs, normals and roughness.",
+      "verify": "The highlight travels continuously around a smooth radius while scuffs remain fixed in color and sheen.",
+      "limits": "Absolute albedo remains uncertain in an uncalibrated photograph.",
+      "case_note": "A stretched strip of paint and an actual fender crossing both read as diagonal edges in the entry close-up.",
+      "evidence": [
+        "evidence/closeups/casting-receipt.json",
+        "evidence/runtime/Final review.md",
+        "evidence/closeups/director-receipt.json"
+      ]
+    },
+    {
+      "id": "changed-input-replay",
+      "title": "Compare new live input with recorded followers",
+      "stages": [
+        "runtime",
+        "affordance"
+      ],
+      "tags": [
+        "general",
+        "replay",
+        "control",
+        "relative",
+        "motion"
+      ],
+      "trigger": "A scrubbed timeline looks convincing but the asset may ignore fresh input after import.",
+      "method": "Run an isolated control pulse and a scaled or reversed command after reset. Inspect primary state and derived visuals in the destination runtime.",
+      "verify": "Report command versus measured travel and identify which components depend on a companion.",
+      "limits": "A single travel pulse cannot establish real hydraulic speed or force.",
+      "case_note": "A 350 mm bench command produced 349.866 mm; the live rig and recorded take handled flexible elements differently.",
+      "evidence": [
+        "evidence/runtime/Final review.md",
+        "evidence/runtime/Quick start.md"
+      ]
+    },
+    {
+      "id": "ease-the-physical-take",
+      "title": "Ease the underlying motion and match positions across cuts",
+      "stages": [
+        "film",
+        "closeups"
+      ],
+      "tags": [
+        "motion",
+        "film",
+        "chain",
+        "timing",
+        "animation"
+      ],
+      "trigger": "An attractive close-up starts abruptly or the next angle jumps to an incompatible pose.",
+      "method": "Shape the input ramp, measure response velocity and select adjacent times on the same take for both cameras. Preview the frames before and after any occluding object.",
+      "verify": "Confirm the mechanism is visible before it settles and verify the velocity ramp, cut order and decoded frames in the exported film.",
+      "limits": "Camera easing cannot remove a discontinuity in the linkage itself. A cut that hides clipping leaves the asset ticket open.",
+      "case_note": "The final pulley shot used a 48 mm lens and a feathered lift. The following wide shot picked up at the same position.",
+      "evidence": [
+        "evidence/film/edit-silent.json",
+        "evidence/film/verification.json"
+      ]
+    },
+    {
+      "id": "decode-the-release",
+      "title": "Decode the delivered media and compare it with source frames",
+      "stages": [
+        "film",
+        "runtime"
+      ],
+      "tags": [
+        "general",
+        "film",
+        "demo",
+        "media",
+        "release"
+      ],
+      "trigger": "The editor timeline looks right but a delivery could contain a stale shot, bad frame or unwanted stream.",
+      "method": "Decode the entire file, check duration, dimensions, tracks and chapters, and compare decoded samples across cuts with source renders, accounting for intentional fades.",
+      "verify": "Record the media SHA separately from the asset SHA and compare the copied file hash.",
+      "limits": "Editorial approval establishes presentation suitability; it cannot clear an asset defect or establish an unmeasured property.",
+      "case_note": "The accepted silent film contained 1,218 frames; 71 decoded samples were compared to their source and there were zero audio streams.",
+      "evidence": [
+        "evidence/film/verification.json",
+        "evidence/film/chapters.txt"
+      ]
+    }
+  ]
+}

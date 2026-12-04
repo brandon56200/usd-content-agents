@@ -1,0 +1,50 @@
+{
+  "baseline": {
+    "skills": ["geometry-source-intake", "content-workflow-geometry", "usd-cli"],
+    "inspect": "Find the strongest independent scale anchor and the weakest axis. Sketch occupied and empty volumes in two views. Record which look-alike configurations could fit one view.",
+    "build": "Make an editable metric rest-state assembly. Choose a measured source, reconstruction, or dimension-constrained authoring based on coverage. Preserve openings, orientation and support. Render it in clay before investing in finish.",
+    "challenge": "Reopen the package in a clean scene. Measure spans and the least constrained section, check its resting orientation and perform the simplest promised action."
+  },
+  "registration": {
+    "skills": ["geometry-evidence-review", "content-workflow-geometry-repair", "usd-cli"],
+    "inspect": "At a locked camera, label landmarks at different depths and outline one visible void. Find which disagreement survives a second view. Separate lens, pose and specimen differences from shape.",
+    "build": "Correct systematic residuals at their geometric source. Keep the before and after cameras, crop and resolution identical. Preserve legible markings and record ambiguous characters.",
+    "challenge": "Overlay reference, parent and candidate. Test a reverse or oblique view and a landmark excluded from fitting. Quantify worst drift and picking uncertainty."
+  },
+  "relief": {
+    "skills": ["content-workflow-material", "content-workflow-texture", "usd-cli"],
+    "inspect": "Pick representative surface families at the closest intended view. For each decide what should change silhouette, graze a highlight, or stay in pigment. Look for shadows baked into color and scuffs embossed into a regular shape.",
+    "build": "Assign detail to geometry, displacement, normals, roughness or color according to the observable effect. Set feature size from a scale anchor. Keep working faces and mating boundaries consistent.",
+    "challenge": "Compare clay, diffuse and opposed grazing lights. Track the same feature in motion. Inspect the silhouette and test the working surface against a fixture where the contract requires contact."
+  },
+  "affordance": {
+    "skills": ["content-workflow-articulation", "content-workflow-physics", "usd-cli"],
+    "inspect": "List each promised intervention and its expected response. Sample intermediate states, driver, followers and independent objects. For a fixed tool inspect engagement. For fruit use the supported handling or viewing contract.",
+    "build": "Implement the smallest causal model that responds to changed inputs. Derive limits, pivots, timing, compliance or optical response only within the observed domain. Keep demonstration playback separate from live inputs.",
+    "challenge": "Change an input the builder did not replay. Measure response through onset, reversal and release where applicable. Exercise a negative control. The forklift's correct final fork height once hid the wrong mast-stage sequence."
+  },
+  "placement": {
+    "skills": ["content-workflow-geometry-repair", "content-workflow-physics", "usd-cli"],
+    "inspect": "Enumerate supports, attachments, free clearances and intended intersections. Inspect the worst intermediate state, hidden side, and both endpoints of each relevant follower.",
+    "build": "Correct the host, attachment frame, geometry or motion law causing the gap or crossing. Preserve designed contacts. Inspect adjacent parts after each repair.",
+    "challenge": "Sweep relevant poses and approach directions, include sections at the smallest signed gap and record sampling coverage. A wire near a socket can still attach to the wrong moving body."
+  },
+  "parts": {
+    "skills": ["product-image-decomposer", "content-workflow-mesh-segmentation", "usd-cli"],
+    "inspect": "Segment repeated views and operating states into physical pieces, material regions and real voids. Inspect exposed interiors and occlusion boundaries. Record correspondences to selectable prims and which claimed pieces are absent.",
+    "build": "Correct fused functional pieces, false splits and visibly empty cavities. Give meaningful components stable IDs. A single forging or fruit can legitimately be one body. Mark unobserved interiors explicitly.",
+    "challenge": "Pick parts independently on the reopened asset and reconcile them with multiple labeled observations. Change state or inspect a section to expose false interiors and detached pieces."
+  },
+  "contact": {
+    "skills": ["content-workflow-physics", "content-workflow-validation", "usd-cli"],
+    "inspect": "Overlay visible geometry, authored collision proxies and the engine-cooked shapes. Identify task-facing contacts, real holes, close misses and the smallest probe or fixture that distinguishes them.",
+    "build": "Tune collision representations and local frames against first-hit measurements. Preserve free space, successful contact and stable release. Choose material parameters within the measured task range.",
+    "challenge": "Use the intended backend. Probe task-critical surfaces and empty regions at several directions. Record signed first-hit offsets, units, solver configuration, positive contact and deliberate near miss. Visual overlays alone cannot establish contact."
+  },
+  "finish": {
+    "skills": ["content-workflow-material", "content-workflow-texture", "content-workflow-validation"],
+    "inspect": "Audit each material family, edge and marking at target distance. Look for texture stretch, hard cutoffs, tiling, implausible wear, flat relief and temporal noise. Identify what sunlight versus intrinsic color can explain.",
+    "build": "Make localized changes. Preserve smooth contours where wear only scuffs them. Match roughness, wear direction and feature scale to evidence. Keep before and after crops and check the adjacent assembly.",
+    "challenge": "Reopen the exact USDZ. Inspect matched and novel illumination, moving highlights and a short close-up sequence. Rerun affected shape and contact tests. Route any geometry defect to its owner even if a beauty shot conceals it."
+  }
+}
