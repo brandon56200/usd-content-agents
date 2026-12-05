@@ -68,6 +68,18 @@ class RevisionTests(unittest.TestCase):
             control.issue(self.f.root, state, self.f.stages)
         self.assertEqual(self.f.calls.count(("baseline","build")), 2)
 
+    def test_passing_span_probe_cannot_replace_failed_visual_findings(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.f = Fixture(Path(tmp), probe=True)
+            self.f.step()
+            h = self.step(self.first_review)
+            instrument = control.read(self.f.root/h["attempt"]/"probes.json")["baseline.shape"]
+            self.assertEqual(instrument["status"], "pass")
+            opened = self.f.state["open_findings"]["baseline"]
+            self.assertEqual(opened["left-guard"]["finding"], "missing left-guard")
+            self.assertEqual(opened["right-guard"]["finding"], "missing right-guard")
+            self.assertNotIn("audit-baseline-shape", opened)
+
     def test_incomplete_builder_receipt_does_not_launch_a_second_revision(self):
         self.step(self.first_review)
         self.step(lambda req, role, record: record["revision_responses"].pop("right-guard") if role == "build" else None)

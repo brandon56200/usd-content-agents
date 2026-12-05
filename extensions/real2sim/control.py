@@ -304,9 +304,14 @@ def validate(root,folder,state,stages):
         for key,test in review["checks"].items():
             full=g["id"]+"."+key
             instrument=instruments.get(full,{})
-            if full in failed and (instrument.get("status")=="fail" or not any(item["check"]==key for item in open_items.values())):
-                reason=instrument.get("finding",test["finding"])
-                open_items["audit-"+g["id"]+"-"+key] = dict(check=key, finding=reason, attempt=folder.name)
+            if full not in failed:
+                continue
+            audit_id="audit-"+g["id"]+"-"+key
+            if instrument.get("status")=="fail":
+                item=open_items.setdefault(audit_id, dict(check=key, finding=instrument["finding"], attempt=folder.name))
+                item["instrument_finding"]=instrument["finding"]
+            elif not any(item["check"]==key for item in open_items.values()):
+                open_items[audit_id] = dict(check=key, finding=test["finding"], attempt=folder.name)
         if open_items:
             state["open_findings"][g["id"]] = open_items
         else:
