@@ -150,9 +150,12 @@ class RecoveryTests(unittest.TestCase):
             f.step()
             self.assertEqual(f.state["status"],"complete")
 
-    def test_repair_budget_stops_repeat_failure(self):
+    def test_legacy_pinned_policy_stops_repeat_review_failure(self):
         with tempfile.TemporaryDirectory() as tmp:
             f=Fixture(Path(tmp))
+            state=f.state
+            state.pop("revision_handoffs")
+            control.save(f.root/"state.json",state)
             f.step()
             def repeat(req,role,room,brief):
                 record=f.session(req,role,room,brief)

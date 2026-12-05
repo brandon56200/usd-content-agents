@@ -37,9 +37,9 @@ flowchart TD
     A -->|Eight complete| H[Asset handoff or optional runtime and demo]
     D -->|First review finds defects| F[Collect all defects for the responsible pass]
     F --> G[One revision session addresses the whole list]
-    G --> V[Independently verify each item and recheck the pass]
+    G --> V[Check the package, registered measurements and render]
     V -->|Passed| A
-    V -->|Open or new blockers| X
+    V -->|Failed automated check| X
     D -->|Insufficient observations or exhausted budget| X[Pause with exact need and retained evidence]
     R --> K[Record evidence for or against a technique]
     K -. next attempt .-> P
@@ -60,7 +60,7 @@ The scout can discover an unexpected defect and invent a test. The stable commit
 
 ## Customize the audits
 
-Each numbered pass gets an initial build and review. The scout and reviewer inventory the relevant parts, views and states, including regions they could not inspect. If the pass fails, the coordinator combines every open defect and any additional scout discoveries into one `revision-list.json`. The builder answers every ID in one revision session. An independent reviewer verifies each item and records any new blockers. Passing advances the run. A failed revision pauses with the complete outstanding list for a decision. A clean first review advances immediately.
+Each numbered pass gets an initial build and an independent review. The scout and reviewer inventory relevant parts, views and states. A clean first review advances immediately. Otherwise, the coordinator collects the defects in `revision-list.json` and the builder answers every ID in one revision session. Once the package, registered measurements and native render pass, the next stage starts directly. The handoff records builder-reported changes, unresolved items and the exact evidence in `revision-handoff.json`. Later stages receive its path and outstanding IDs. Automatic admission establishes which checks ran. Visual judgments remain attributed to the builder or to the earlier review.
 
 - [Pass prompts](passes.json) select possible NVIDIA capabilities and give the scout, builder and reviewer different instructions. Edit a copy and supply `--playbook my-passes.json` at initialization. All eight objectives remain in order.
 - [Acceptance checks](workflow.json) specify the shortcut to investigate, observations to collect and tests to satisfy. [Role prompts](prompts) supply the common evidence and receipt contracts. Initialization freezes both the prompts and the playbook into the run.

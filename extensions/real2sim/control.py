@@ -138,7 +138,7 @@ def init(args):
     pins.update({p.relative_to(root).as_posix():digest(p) for p in (root/"probes").glob("*.py")})
     store=(args.knowledge_store or knowledge.default_store()).resolve()
     save(root / "state.json",dict(stage=0, status="ready", candidate=None, accepted={}, history=[], failures={}, pins=pins, pending=None,
-         run_id=uuid.uuid4().hex,knowledge_store=str(store),revision=commit,phases={},open_findings={},revision_sessions={}))
+         run_id=uuid.uuid4().hex,knowledge_store=str(store),revision=commit,phases={},open_findings={},revision_sessions={},revision_handoffs={}))
     print(f"Indexed {len(manifest)} files for {brief['asset']} in {root}")
 
 def check_inputs(root, state):
@@ -175,6 +175,8 @@ def issue(root,state,stages):
     request["pass_number"] = native.PASSES.index(g["id"])+1 if g["id"] in native.PASSES else None
     request["upstream_revision"] = state["revision"]
     request["open_findings"] = state["open_findings"]
+    if "revision_handoffs" in state:
+        request["prior_revision_handoffs"] = state["revision_handoffs"]
     if g["id"] in native.PASSES and "revision_sessions" in state:
         stage = g["id"]
         is_revision = bool(state["open_findings"].get(stage))
@@ -183,6 +185,11 @@ def issue(root,state,stages):
             state["revision_sessions"][stage] = folder.name
         if is_revision:
             request["modeling_session"] = "revision"
+            if "revision_handoffs" in state:
+                request["after_revision"] = "advance_after_automated_checks"
+                request["envelope"] = ("Deliver one self-contained revision with a response for every batch item. "
+                                       "The coordinator verifies the package, native render and registered probes, "
+                                       "then sends the results and remaining limitations to the next stage.")
         elif any(h["stage"]==stage for h in state["history"]):
             request["modeling_session"] = "recheck"
         else:
@@ -453,14 +460,80 @@ def build_proof(root, room, req, build):
     return paths
 
 
+def advance_revision(root, folder, state, stages, *, existing_findings=None):
+    """Seal the builder's completed batch and objective checks without commissioning a second review."""
+    req = read(folder/"request.json")
+    stage = stages[state["stage"]]["id"]
+    require(stage in native.PASSES and req["stage"] == stage and req["modeling_session"] == "revision"
+            and state["revision_sessions"].get(stage) == folder.name, "Handoff requires this pass's issued revision")
+    check_inputs(root,state)
+    require(digest(folder/"request.json") == state["request_sha256"], "Issued revision request changed")
+    build = read(folder/"build.json")
+    plan = read(folder/"revision-list.json")
+    revisions.build_responses(plan,build)
+    candidate = dict(path=build["candidate"], sha256=build["sha256"])
+    require(digest(local(root,candidate["path"])) == candidate["sha256"], "Revision candidate changed")
+    brief = read(root/"brief.json")
+    required = {k for k in brief.get("probes",{}) if k.split(".")[0] in {*req["accepted"],stage}}
+    expected = {"scout","build","native"} | ({"probes"} if required else set())
+    require(expected <= state["phases"].keys(), "Revision is missing required producer checkpoints")
+    measurements = read(folder/"probes.json") if required else {}
+    require(set(measurements) == required, "Incomplete revision measurements")
+    require(all(m["candidate_sha256"] == candidate["sha256"] and m["status"] in ("pass","fail")
+                for m in measurements.values()), "Probe receipt does not match the revision")
+    failures = [k for k,m in measurements.items() if m["status"] == "fail"]
+    render = read(folder/"native.json")
+    require(render["candidate_sha256"] == candidate["sha256"], "Render receipt does not match the revision")
+    if failures:
+        state.update(status="needs_decision",blocker=dict(kind="measurement",need=", ".join(failures),
+                     why="A registered measurement failed on the revised package. See probes.json."))
+        save(root/"state.json",state)
+        return None
+    if render["status"] != "completed":
+        state["phases"].pop("native",None)
+        state.update(status="needs_tool",blocker=dict(kind="tool",need="Completed native render",
+                     why="The revised package has no completed render. Resume to retry rendering."))
+        save(root/"state.json",state)
+        return None
+    residuals = {key:dict(reason=row["reason"], check=plan[key]["check"])
+                 for key,row in build["revision_responses"].items() if row["status"]=="unresolved"}
+    residuals.update(existing_findings or {})
+    report = dict(stage=stage, candidate=candidate, admission="automated_revision_handoff",
+                  revision_responses=build["revision_responses"], measurements=measurements,
+                  render="native.json", residuals=residuals)
+    receipt = folder/"revision-handoff.json"
+    save(receipt,report)
+    relative = folder.relative_to(root).as_posix()
+    handoff = dict(receipt=receipt.relative_to(root).as_posix(), outstanding=list(residuals))
+    sealed = {path:sha for files in state["phases"].values() for path,sha in files.items()}
+    sealed.update({candidate["path"]:candidate["sha256"],relative+"/request.json":state["request_sha256"],
+                   handoff["receipt"]:digest(receipt)})
+    state["accepted"][stage] = dict(attempt=relative,candidate_sha256=candidate["sha256"],sealed=sealed,
+                                    admission=report["admission"])
+    state["revision_handoffs"][stage] = handoff
+    state["open_findings"].pop(stage,None)
+    hist = dict(stage=stage,attempt=relative,candidate=candidate,failed=[],residuals=list(residuals),
+                admission=report["admission"],handoff=handoff["receipt"])
+    state["history"].append(hist)
+    state["stage"] += 1
+    state.update(candidate=candidate,pending=None,request_sha256=None,phases={},blocker=None,
+                 status="complete" if state["stage"]==len(stages) else "ready")
+    state.pop("revision_build_workspace",None)
+    save(root/"state.json",state)
+    return hist
+
+
 def run_attempt(root, folder, state, stages, *, session=native.session, witness=native.witness):
     req = read(folder/"request.json")
     brief = read(root/"brief.json")
     owners = {*req["accepted"], req["stage"]}
     instruments={k:v for k,v in brief.get("probes",{}).items() if k.split(".")[0] in owners}
     extra=["probes"] if instruments else []
+    handoff = req.get("after_revision") == "advance_after_automated_checks"
     if req["stage"] in native.PASSES:
-        roles = ("scout","build",*extra,"native","review")
+        roles = ("scout","build",*extra,"native")
+        if not handoff:
+            roles += ("review",)
     elif req["stage"] in ("runtime","closeups"):
         roles = ("build",*extra,"review")
     else:
@@ -538,6 +611,8 @@ def run_attempt(root, folder, state, stages, *, session=native.session, witness=
         save(receipt,record)
         state["phases"][role] = {p.relative_to(root).as_posix():digest(p) for p in [*files,receipt]}
         save(root/"state.json",state)
+    if handoff:
+        return advance_revision(root,folder,state,stages)
     raise ValueError("Attempt ended before independent review")
 
 def main():
@@ -585,6 +660,8 @@ def main():
             summary["open_findings"]=state["open_findings"]
             if "revision_sessions" in state:
                 summary["revision_sessions"]=state["revision_sessions"]
+            if "revision_handoffs" in state:
+                summary["revision_handoffs"]=state["revision_handoffs"]
             summary["accepted_passes"]=[s for s in native.PASSES if s in state["accepted"]]
             if "finish" in state["accepted"]:
                 latest=next(k for k in ("closeups","runtime","finish") if k in state["accepted"])

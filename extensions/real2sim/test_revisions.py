@@ -2,6 +2,7 @@
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import control
 from test_harness import Fixture
@@ -57,16 +58,58 @@ class RevisionTests(unittest.TestCase):
         self.assertEqual(state["open_findings"], {})
         self.assertEqual(len(state["revision_sessions"]), 1)
         self.assertEqual(self.f.calls.count(("baseline","build")), 2)  # initial + one revision
+        self.assertEqual(self.f.calls.count(("baseline","review")), 1)
+        handoff = control.read(self.f.root/state["revision_handoffs"]["baseline"]["receipt"])
+        self.assertEqual(set(handoff["revision_responses"]), expected)
+        self.assertEqual(handoff["candidate"], state["candidate"])
 
-    def test_new_defects_after_revision_are_reported_together(self):
+    def test_revision_hands_unresolved_items_to_next_pass_without_another_review(self):
         self.step(self.first_review)
-        self.step(lambda req, role, record: self.add_defects(record, ["deck", "rail"]) if role == "review" else None)
+        def revised(req, role, record):
+            self.assertNotEqual(role,"review")
+            if role == "build":
+                record["revision_responses"]["right-guard"] = dict(status="unresolved", reason="Occluded flange")
+        self.step(revised)
         state = self.f.state
-        self.assertEqual(state["status"], "needs_decision")
-        self.assertEqual(set(state["open_findings"]["baseline"]), {"deck","rail"})
-        with self.assertRaisesRegex(ValueError, "paused"):
-            control.issue(self.f.root, state, self.f.stages)
-        self.assertEqual(self.f.calls.count(("baseline","build")), 2)
+        folder = control.issue(self.f.root, state, self.f.stages)
+        req = control.read(folder/"request.json")
+        self.assertEqual(req["stage"],"registration")
+        entry = req["prior_revision_handoffs"]["baseline"]
+        self.assertEqual(entry["outstanding"], ["right-guard"])
+        self.assertEqual(control.read(self.f.root/entry["receipt"])["residuals"]["right-guard"]["reason"],"Occluded flange")
+        self.assertFalse((self.f.root/state["accepted"]["baseline"]["attempt"]/"review.json").exists())
+
+    def test_failed_revision_render_retries_only_renderer_before_handoff(self):
+        self.step(self.first_review)
+        self.f.bad_native=True
+        self.f.step()
+        state=self.f.state
+        self.assertEqual(state["status"],"needs_tool")
+        self.assertNotIn("baseline",state["accepted"])
+        self.assertNotIn("native",state["phases"])
+        self.f.bad_native=False
+        control.save(self.f.root/"state.json",dict(state,status="ready"))
+        self.f.step()
+        self.assertEqual(self.f.calls.count(("baseline","build")),2)
+        self.assertEqual(self.f.calls.count(("baseline","review")),1)
+        self.assertIn("baseline",self.f.state["accepted"])
+
+    def test_failed_independent_measurement_stops_the_handoff(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.f = Fixture(Path(tmp), probe=True)
+            self.f.step()
+            self.step(self.first_review)
+            measure = control.native.probe_results
+            def fail_measurement(*args):
+                rows, files = measure(*args)
+                rows["baseline.shape"]["status"] = "fail"
+                return rows, files
+            with patch.object(control.native,"probe_results",side_effect=fail_measurement):
+                self.f.step()
+            state = self.f.state
+            self.assertEqual(state["blocker"]["kind"],"measurement")
+            self.assertNotIn("baseline",state["accepted"])
+            self.assertEqual(self.f.calls.count(("baseline","review")),1)
 
     def test_passing_span_probe_cannot_replace_failed_visual_findings(self):
         with tempfile.TemporaryDirectory() as tmp:
