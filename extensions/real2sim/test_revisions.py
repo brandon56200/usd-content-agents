@@ -1,0 +1,102 @@
+"""Exercise the one-session policy across persisted stage decisions."""
+from pathlib import Path
+import tempfile
+import unittest
+
+import control
+from test_harness import Fixture
+
+
+class RevisionTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.f = Fixture(Path(tmp.name))
+        self.f.step()
+
+    def step(self, change):
+        state = self.f.state
+        folder = control.issue(self.f.root, state, self.f.stages)
+        def worker(request, role, room, brief):
+            record = self.f.session(request, role, room, brief)
+            change(request, role, record)
+            return record
+        return control.run_attempt(self.f.root, folder, state, self.f.stages, session=worker, witness=self.f.witness)
+
+    @staticmethod
+    def add_defects(record, names):
+        check = record["checks"]["shape"]
+        check["status"] = "fail"
+        region = next(r for r in record["coverage"] if r["check"] == "shape")
+        for name in names:
+            record["additional_findings"].append(dict(id=name, check="shape", source=check["sources"][0],
+                locator="source photo, "+name, symptom="missing "+name, intervention="restore "+name,
+                negative_control="keep the neighboring opening", proof=check["proof"]))
+            region["finding_ids"].append(name)
+
+    def first_review(self, request, role, record):
+        if role == "review":
+            self.add_defects(record, ["left-guard", "right-guard"])
+            record["checks"]["package"]["status"] = "fail"
+            record["dispositions"]["package"]["status"] = "open"
+
+    def test_multiple_same_check_and_late_scout_discovery_share_one_session(self):
+        self.step(self.first_review)
+        self.assertEqual(set(self.f.state["open_findings"]["baseline"]), {"left-guard","right-guard","package"})
+        expected = {"left-guard", "right-guard", "package", "first_action"}
+        def revision(req, role, record):
+            self.assertEqual(req["modeling_session"], "revision")
+            if role == "scout":
+                next(f for f in record["findings"] if f["id"] == "first_action")["action"] = "revise"
+            else:
+                self.assertEqual(set(req["revision_list"]), expected)
+                self.assertEqual(control.read(Path(req["output"])/"revision-list.json"), req["revision_list"])
+        self.step(revision)
+        state = self.f.state
+        self.assertIn("baseline", state["accepted"])
+        self.assertEqual(state["open_findings"], {})
+        self.assertEqual(len(state["revision_sessions"]), 1)
+        self.assertEqual(self.f.calls.count(("baseline","build")), 2)  # initial + one revision
+
+    def test_new_defects_after_revision_are_reported_together(self):
+        self.step(self.first_review)
+        self.step(lambda req, role, record: self.add_defects(record, ["deck", "rail"]) if role == "review" else None)
+        state = self.f.state
+        self.assertEqual(state["status"], "needs_decision")
+        self.assertEqual(set(state["open_findings"]["baseline"]), {"deck","rail"})
+        with self.assertRaisesRegex(ValueError, "paused"):
+            control.issue(self.f.root, state, self.f.stages)
+        self.assertEqual(self.f.calls.count(("baseline","build")), 2)
+
+    def test_incomplete_builder_receipt_does_not_launch_a_second_revision(self):
+        self.step(self.first_review)
+        self.step(lambda req, role, record: record["revision_responses"].pop("right-guard") if role == "build" else None)
+        self.assertEqual(self.f.state["blocker"]["kind"], "receipt")
+        self.assertEqual(self.f.calls.count(("baseline","build")), 2)
+
+    def test_review_must_cover_all_scouted_regions(self):
+        def omit(req, role, record):
+            if role == "scout":
+                row = next(r for r in record["coverage"] if r["check"] == "shape")
+                record["coverage"].append(dict(row, region="back face", finding_ids=[]))
+            elif role == "review":
+                record["coverage"].pop()
+        self.step(omit)
+        self.assertIn("scouted region", self.f.state["blocker"]["need"])
+        self.assertNotIn("baseline", self.f.state["accepted"])
+
+    def test_interrupted_revision_recovers_existing_answer_without_another_build(self):
+        self.step(self.first_review)
+        state = self.f.state
+        folder = control.issue(self.f.root, state, self.f.stages)
+        def interrupt(request, role, room, brief):
+            record = self.f.session(request, role, room, brief)
+            if role == "build":
+                control.save(room/"answer.json", record)
+                raise InterruptedError("after answer was written")
+            return record
+        with self.assertRaises(InterruptedError):
+            control.run_attempt(self.f.root, folder, state, self.f.stages, session=interrupt, witness=self.f.witness)
+        self.f.step()
+        self.assertIn("baseline", self.f.state["accepted"])
+        self.assertEqual(self.f.calls.count(("baseline","build")), 2)

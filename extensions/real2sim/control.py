@@ -14,6 +14,7 @@ import uuid
 import zipfile
 import knowledge
 import native
+import revisions
 
 KIT = Path(__file__).resolve().parent
 
@@ -137,7 +138,7 @@ def init(args):
     pins.update({p.relative_to(root).as_posix():digest(p) for p in (root/"probes").glob("*.py")})
     store=(args.knowledge_store or knowledge.default_store()).resolve()
     save(root / "state.json",dict(stage=0, status="ready", candidate=None, accepted={}, history=[], failures={}, pins=pins, pending=None,
-         run_id=uuid.uuid4().hex,knowledge_store=str(store),revision=commit,phases={},open_findings={}))
+         run_id=uuid.uuid4().hex,knowledge_store=str(store),revision=commit,phases={},open_findings={},revision_sessions={}))
     print(f"Indexed {len(manifest)} files for {brief['asset']} in {root}")
 
 def check_inputs(root, state):
@@ -154,6 +155,7 @@ def check_inputs(root, state):
             require(digest(local(root,path))==h, "Checkpoint changed: "+path)
 
 def issue(root,state,stages):
+    require(state["status"]=="ready", "A paused run cannot issue another attempt")
     check_inputs(root,state)
     g=stages[state["stage"]]
     brief=read(root/"brief.json")
@@ -173,6 +175,18 @@ def issue(root,state,stages):
     request["pass_number"] = native.PASSES.index(g["id"])+1 if g["id"] in native.PASSES else None
     request["upstream_revision"] = state["revision"]
     request["open_findings"] = state["open_findings"]
+    if g["id"] in native.PASSES and "revision_sessions" in state:
+        stage = g["id"]
+        is_revision = bool(state["open_findings"].get(stage))
+        if is_revision:
+            require(stage not in state["revision_sessions"], "This pass already used its consolidated revision")
+            state["revision_sessions"][stage] = folder.name
+        if is_revision:
+            request["modeling_session"] = "revision"
+        elif any(h["stage"]==stage for h in state["history"]):
+            request["modeling_session"] = "recheck"
+        else:
+            request["modeling_session"] = "initial"
     request["prior_findings"] = [dict(stage=h["stage"], attempt=h["attempt"], failed=h["failed"],
                                      instruction=h.get("instruction"), residuals=h["residuals"])
                                  for h in state["history"] if h["failed"] or h["residuals"]]
@@ -264,7 +278,8 @@ def validate(root,folder,state,stages):
     if g["id"] in native.PASSES:
         if read(folder/"native.json")["status"] != "completed":
             require(failed, "Missing native evidence. Diagnose the failed candidate or report a tool blocker")
-        findings=read(folder/"scout.json")["findings"]
+        scout=read(folder/"scout.json")
+        findings=scout["findings"]
         decisions=review.get("dispositions", {})
         require(set(decisions)=={f["id"] for f in findings}, "Review must account for every scout finding")
         for f in findings:
@@ -275,14 +290,22 @@ def validate(root,folder,state,stages):
             require(d["status"] in ("resolved","verified","open","unknown"), "Invalid finding disposition")
             require(d["status"] not in ("open","unknown") or test["status"] in ("fail","unknown"),
                     "An open finding must reopen its check")
-        open_items = {}
+        req=read(folder/"request.json")
+        open_items = revisions.review_findings(req,scout,review,inputs) if "modeling_session" in req else {}
         for f in findings:
             d = decisions[f["id"]]
             if d["status"] in ("open","unknown"):
-                open_items[f["id"]] = dict(check=f["check"], finding=d["finding"], attempt=folder.name)
+                open_items[f["id"]] = dict(f, finding=d["finding"], proof=d["proof"], attempt=folder.name)
+        if "modeling_session" in req:
+            for key,test in review["checks"].items():
+                if test["status"] in ("fail","unknown"):
+                    require(any(item["check"]==key for item in open_items.values()),
+                            "List every blocking defect individually for "+key)
         for key,test in review["checks"].items():
-            if g["id"]+"."+key in failed and not any(item["check"]==key for item in open_items.values()):
-                reason=instruments.get(g["id"]+"."+key,{}).get("finding",test["finding"])
+            full=g["id"]+"."+key
+            instrument=instruments.get(full,{})
+            if full in failed and (instrument.get("status")=="fail" or not any(item["check"]==key for item in open_items.values())):
+                reason=instrument.get("finding",test["finding"])
                 open_items["audit-"+g["id"]+"-"+key] = dict(check=key, finding=reason, attempt=folder.name)
         if open_items:
             state["open_findings"][g["id"]] = open_items
@@ -298,6 +321,9 @@ def validate(root,folder,state,stages):
             evidence(r["proof"])
         if r["status"]=="fail":
             failed.append(key)
+            if "revision_sessions" in state and key in native.PASSES:
+                state["open_findings"].setdefault(key,{})["regression-"+key]=dict(
+                    check=None, finding=r["reason"], proof=r["proof"], attempt=folder.name)
     for n in ("review.json","build.json","request.json"):
         sealed[(folder/n).relative_to(root).as_posix()]=digest(folder/n)
     candidate=dict(path=path.relative_to(root).as_posix(),sha256=sha)
@@ -316,8 +342,16 @@ def validate(root,folder,state,stages):
         state["failures"][target]=state["failures"].get(target,0)+1
         state["stage"]=ids.index(target)
         state["accepted"]={k:v for k,v in state["accepted"].items() if ids.index(k)<state["stage"]}
-        if state["failures"][target]>brief.get("max_repairs",3):
+        if target in native.PASSES and "revision_sessions" in state:
+            if not state["open_findings"].get(target):
+                state["open_findings"][target]={"route-"+target:dict(check=None, finding=instruction, attempt=folder.name)}
+        exhausted = set(state.get("revision_sessions",{})) & set(state["open_findings"])
+        if exhausted or (("revision_sessions" not in state or target not in native.PASSES)
+                         and state["failures"][target]>brief.get("max_repairs",3)):
             state["status"]="needs_decision"
+            if exhausted:
+                state["blocker"]=dict(kind="revision",need="Review remaining defects for "+", ".join(sorted(exhausted)),
+                                      why="The single consolidated revision was used. See open_findings and the latest review.")
         if review.get("missing_observation"):
             require(any(c["status"]=="unknown" for c in review["checks"].values()),"An evidence escalation needs a required unknown")
             hist["missing_observation"]=review["missing_observation"]
@@ -339,6 +373,7 @@ def validate(root,folder,state,stages):
     # working asset for both editorial retries and rewinds to modeling passes.
     working_asset=old if failed and g["id"]=="film" else candidate
     state.update(candidate=working_asset,pending=None,request_sha256=None,phases={})
+    state.pop("revision_build_workspace",None)
     state["history"].append(hist)
     save(root/"state.json",state)
     return hist
@@ -353,7 +388,8 @@ def scout_proof(root, folder, room, req, scout):
     require(len({f["id"] for f in findings}) == len(findings), "Duplicate finding ID")
     index = {f["id"]: f["check"] for f in findings}
     for key, old in req["open_findings"].get(req["stage"],{}).items():
-        require(index.get(key) == old["check"], "Carry the outstanding finding and check into this audit: "+key)
+        require(key in index and (old["check"] is None or index[key] == old["check"]),
+                "Carry the outstanding finding and check into this audit: "+key)
     inputs = read(root/"observations.json")
     proof = []
     for f in findings:
@@ -364,6 +400,9 @@ def scout_proof(root, folder, room, req, scout):
             p = local(folder,name)
             require(p.is_relative_to(room) and p.name not in ("answer.json","prompt.txt","session.log"), "Scout must create its baseline proof")
             proof.append(p)
+    if "modeling_session" in req:
+        revisions.coverage(scout.get("coverage"), checks, inputs, index)
+        require(all(f.get("action") in ("revise","verify") for f in findings), "Classify every scout finding as revise or verify")
     return proof
 
 
@@ -382,6 +421,10 @@ def build_proof(root, room, req, build):
         require(p.suffix.lower() == ".usdz" and zipfile.is_zipfile(p), "Return a self-contained USDZ for this gate")
     paths = [p]
     if req["stage"] in native.PASSES:
+        if "modeling_session" in req:
+            revisions.build_responses(req["revision_list"],build)
+            if req["modeling_session"]=="recheck":
+                require(build["candidate"]==old["path"], "Recheck the current package before scheduling another edit")
         require(build.get("reproduction") and isinstance(build.get("editable"),list) and build["editable"],
                 "Supply editable source or a reproducible construction recipe in editable[]")
         for name in build["editable"]:
@@ -425,6 +468,8 @@ def run_attempt(root, folder, state, stages, *, session=native.session, witness=
         context = dict(req, role=role)
         for prev in state["phases"]:
             context[prev] = read(folder/(prev+".json"))
+        if "modeling_session" in req and "scout" in state["phases"]:
+            context["revision_list"] = read(folder/"revision-list.json")
         if role == "probes":
             record,files=native.probe_results(root,folder,context["build"],instruments,brief)
         elif role == "native":
@@ -433,15 +478,27 @@ def run_attempt(root, folder, state, stages, *, session=native.session, witness=
                     and record["proof"], "Native witness identity differs")
             files = [local(folder,name) for name in record["proof"]]
         else:
+            single_builder = role=="build" and req.get("modeling_session")=="revision"
             for iteration in range(2):
                 room = folder/(role+"-"+uuid.uuid4().hex[:8])
                 try:
-                    record = session(context,role,room,brief)
+                    if single_builder and state.get("revision_build_workspace"):
+                        room=folder/state["revision_build_workspace"]
+                        require((room/"answer.json").is_file(),
+                                "Interrupted revision has no builder receipt. Inspect the saved workspace before another edit")
+                        record=read(room/"answer.json")
+                    else:
+                        if single_builder:
+                            state["revision_build_workspace"]=room.name
+                            save(root/"state.json",state)
+                        record = session(context,role,room,brief)
                     if record.get("blocked"):
                         block = record["blocked"]
                         require(block.get("kind") in ("observation","tool") and block.get("need") and block.get("why"),
                                 "Describe the missing observation or tool and what it prevents")
                         state.update(status="needs_"+block["kind"], blocker=block)
+                        if single_builder and block["kind"]=="tool":
+                            state.pop("revision_build_workspace",None)
                         if role=="review" and block["kind"]=="tool" and context.get("native",{}).get("status")=="failed":
                             state["phases"].pop("native")
                         save(root/"state.json",state)
@@ -449,6 +506,10 @@ def run_attempt(root, folder, state, stages, *, session=native.session, witness=
                     record["_workdir"] = room.name
                     if role == "scout":
                         files = scout_proof(root,folder,room,context,record)
+                        if "modeling_session" in req:
+                            plan=folder/"revision-list.json"
+                            save(plan,revisions.checklist(req,record))
+                            files.append(plan)
                     elif role == "build":
                         files = build_proof(root,room,context,record)
                     else:
@@ -461,9 +522,9 @@ def run_attempt(root, folder, state, stages, *, session=native.session, witness=
                         return result
                     break
                 except (ValueError, KeyError, TypeError) as exc:
-                    if iteration:
+                    if iteration or single_builder:
                         state.update(status="needs_decision",blocker={"kind":"receipt","need":str(exc),
-                                     "why":f"Two {role} submissions failed the receipt contract. Inspect {room.name}."})
+                                     "why":f"The {role} receipt could not be accepted. Inspect {room.name}."})
                         save(root/"state.json",state)
                         return None
                     context["receipt_correction"] = f"Prior submission rejected: {exc}. Its workspace is {room}. Reinspect the evidence and return a corrected submission."
@@ -517,6 +578,8 @@ def main():
             summary["blocker"]=state.get("blocker")
             summary["completed_phases"]=list(state["phases"])
             summary["open_findings"]=state["open_findings"]
+            if "revision_sessions" in state:
+                summary["revision_sessions"]=state["revision_sessions"]
             summary["accepted_passes"]=[s for s in native.PASSES if s in state["accepted"]]
             if "finish" in state["accepted"]:
                 latest=next(k for k in ("closeups","runtime","finish") if k in state["accepted"])

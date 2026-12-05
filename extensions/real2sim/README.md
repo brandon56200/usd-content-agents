@@ -35,8 +35,11 @@ flowchart TD
     D -->|Accepted| A[Seal candidate, editable sources and proof]
     A -->|More passes| P
     A -->|Eight complete| H[Asset handoff or optional runtime and demo]
-    D -->|Repairable| F[Reopen earliest responsible pass with findings]
-    F --> P
+    D -->|First review finds defects| F[Collect all defects for the responsible pass]
+    F --> G[One revision session addresses the whole list]
+    G --> V[Independently verify each item and recheck the pass]
+    V -->|Passed| A
+    V -->|Open or new blockers| X
     D -->|Insufficient observations or exhausted budget| X[Pause with exact need and retained evidence]
     R --> K[Record evidence for or against a technique]
     K -. next attempt .-> P
@@ -57,9 +60,11 @@ The scout can discover an unexpected defect and invent a test. The stable commit
 
 ## Customize the audits
 
+Each numbered pass gets an initial build and review. The scout and reviewer inventory the relevant parts, views and states, including regions they could not inspect. If the pass fails, the coordinator combines every open defect and any additional scout discoveries into one `revision-list.json`. The builder answers every ID in one revision session. An independent reviewer verifies each item and records any new blockers. Passing advances the run. A failed revision pauses with the complete outstanding list for a decision. A clean first review advances immediately.
+
 - [Pass prompts](passes.json) select possible NVIDIA capabilities and give the scout, builder and reviewer different instructions. Edit a copy and supply `--playbook my-passes.json` at initialization. All eight objectives remain in order.
 - [Acceptance checks](workflow.json) specify the shortcut to investigate, observations to collect and tests to satisfy. [Role prompts](prompts) supply the common evidence and receipt contracts. Initialization freezes both the prompts and the playbook into the run.
-- Copy a [worked brief](examples) to set `stage_witnesses`, task-specific numerical `limits`, declared `exemptions`, `max_repairs`, and tool availability. Set a stable `specimen_id` and domain `knowledge_tags` for learning. Optional `model`, `reasoning_effort`, `worker_timeout_s`, `render_views`, `render_width` and `render_height` apply per run. The example tolerances are illustrative.
+- Copy a [worked brief](examples) to set `stage_witnesses`, task-specific numerical `limits`, declared `exemptions` and tool availability. `max_repairs` applies to intake and post-modeling stages. Each of the eight modeling passes has one consolidated revision. Set a stable `specimen_id` and domain `knowledge_tags` for learning. Optional `model`, `reasoning_effort`, `worker_timeout_s`, `render_views`, `render_width` and `render_height` apply per run. The example tolerances are illustrative.
 - [The technique library](knowledge/README.md) starts with 21 single-specimen lessons. Every attempt retrieves a shortlist, records the techniques actually tried, and binds a transferable result or counterexample to the review evidence.
 
 For a measurement you already trust, register an executable probe in the brief. This example is an illustrative 60 mm reference along the object's X axis. Replace the reference and uncertainty with values for the specimen.

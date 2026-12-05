@@ -53,7 +53,8 @@ def agent(args):
     checks = request["checks"]
     if role == "scout":
         record = dict(stage=stage, attempt=request["attempt"], parent_sha256=request["candidate"]["sha256"],
-                      findings=[dict(id=k, check=k, source=source, locator="fixture", symptom="fixture",
+                      coverage=[dict(check=k,region=k,source=source,locator="fixture",result="inspected",finding_ids=[k]) for k in checks],
+                      findings=[dict(id=k, check=k, action="verify", source=source, locator="fixture", symptom="fixture",
                                      alternative="fixture", intervention="fixture", negative_control="fixture", proof=paths)
                                 for k in checks])
     elif role == "build":
@@ -72,7 +73,7 @@ def agent(args):
                 archive.writestr("asset.usda",f'#usda 1.0\ndef Xform "{stage}" {{}}\n')
         record = dict(builder="stub-builder", candidate=candidate.relative_to(run).as_posix(),
                       sha256=binding(candidate)["sha256"], reproduction="fixture", techniques_used=[],
-                      editable=[proof.relative_to(run).as_posix()])
+                      editable=[proof.relative_to(run).as_posix()],revision_responses={k:dict(status="changed",reason="fixture") for k in request.get("revision_list",{})})
     elif role == "review":
         sha = binding(run/request["build"]["candidate"])["sha256"]
         if request["pass_number"]:
@@ -82,6 +83,7 @@ def agent(args):
                       checks={k:dict(status="pass", finding="tested", sources=[source], proof=paths) for k in checks},
                       regressions={k:dict(status="pass", reason="tested", proof=paths) for k in request["accepted"]},
                       dispositions={k:dict(status="verified", finding="tested", proof=paths) for k in checks},
+                      coverage=request.get("scout",{}).get("coverage",[]),additional_findings=[],
                       learning=dict(note="No transferable test result", observations=[]))
     else:
         raise ValueError(role)

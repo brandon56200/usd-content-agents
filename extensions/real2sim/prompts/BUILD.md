@@ -11,3 +11,7 @@ At intake the candidate is the evidence ledger, calibration brief and split, pac
 When the request contains knowledge, inspect its shortlisted techniques, previous outcomes and scope limits. Choose by symptom and testability. Record the baseline, intervention and negative control for the ones you try. Include techniques_used as a list of the retrieved IDs you actually tried, or an empty list. A card supplies a hypothesis; the signed brief supplies the acceptance test.
 
 Return a JSON object with builder (your build-role identity), candidate (run-relative file path), sha256 (digest of that file), changes (list), assumptions (list), and reproduction (tool/version and local recipe). The independent review session opens your file.
+
+When revision_list is supplied, address the entire list in this single authoring session and deliver one candidate. Group related edits and recheck interactions before packaging. In revision_responses return an object keyed by every exact revision_list ID with {status, reason}; status is "changed", "retained" or "unresolved". Explain the edit, evidence for retaining the feature, or specific obstacle. Return {} for an empty list.
+
+If modeling_session is "recheck", return the exact current candidate path and inspect it without editing. Report discovered problems for independent verification and routing. This occurs when a correction in an earlier pass invalidated a later acceptance.

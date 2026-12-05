@@ -1,5 +1,6 @@
 """Offline orchestration tests. Simulated sessions and renderers never call a provider."""
 from argparse import Namespace
+from copy import deepcopy
 import json
 from pathlib import Path
 import subprocess
@@ -64,9 +65,14 @@ class Fixture:
         keys=req["checks"]
         source="inputs/observation.txt"
         if role=="scout":
-            issues=[dict(id=k,check=k,source=source,locator="line 1",symptom="test",alternative="different cause",
+            issues=[dict(id=k,check=k,action="verify",source=source,locator="line 1",symptom="test",alternative="different cause",
                          intervention="synthetic input",negative_control="remove input",proof=proof) for k in keys]
-            return dict(stage=req["stage"],attempt=folder.name,parent_sha256=req["candidate"]["sha256"],findings=issues)
+            for key,old in req["open_findings"].get(req["stage"],{}).items():
+                if key not in keys:
+                    issues.append(dict(issues[0],id=key,check=old["check"] or next(iter(keys)),action="revise"))
+            coverage=[dict(check=k,region=k,source=source,locator="line 1",result="inspected",
+                           finding_ids=[f["id"] for f in issues if f["check"]==k]) for k in keys]
+            return dict(stage=req["stage"],attempt=folder.name,parent_sha256=req["candidate"]["sha256"],findings=issues,coverage=coverage)
         if role=="build":
             if req["stage"]=="intake":
                 candidate=room/"ledger.json"
@@ -81,17 +87,18 @@ class Fixture:
                     z.writestr("asset.usda",'#usda 1.0\ndef Xform "Fixture" {}\n')
             return dict(builder="fixture-builder",candidate=candidate.relative_to(self.root).as_posix(),
                         sha256=c.digest(candidate),reproduction="fixture",editable=[p.relative_to(self.root).as_posix()],
-                        techniques_used=[])
+                        techniques_used=[],revision_responses={k:dict(status="changed",reason="fixture") for k in req.get("revision_list",{})})
         if self.interrupt:
             self.interrupt=False
             raise InterruptedError("simulated lost reviewer process")
         if self.block:
             return {"blocked":{"kind":"observation","need":"a measured fit","why":"no known dimension"}}
         checks={k:dict(status="pass",finding="synthetic",sources=[source],proof=proof) for k in keys}
-        disp={k:dict(status="verified",finding="exercised",proof=proof) for k in keys}
+        disp={f["id"]:dict(status="verified",finding="exercised",proof=proof) for f in req.get("scout",{}).get("findings",[])}
         review=dict(stage=req["stage"],attempt=folder.name,reviewer="fixture-review",sha256=req["build"]["sha256"],
                     checks=checks,residuals=[],regressions={k:dict(status="pass",reason="rechecked",proof=proof)
-                        for k in req["accepted"]},dispositions=disp,learning=dict(note="Synthetic evidence",observations=[]))
+                        for k in req["accepted"]},dispositions=disp,coverage=deepcopy(req.get("scout",{}).get("coverage",[])),
+                    additional_findings=[],learning=dict(note="Synthetic evidence",observations=[]))
         if self.rewind and req["stage"]=="placement" and not self.state["failures"]:
             checks["sweep"]["status"]="fail"
             disp["sweep"]["status"]="open"

@@ -160,12 +160,12 @@ class RecoveryTests(unittest.TestCase):
                     record["checks"]["shape"]["status"]="fail"
                     record["dispositions"]["shape"]["status"]="open"
                 return record
-            for _ in range(4):
+            for _ in range(2):
                 state=f.state
                 folder=control.issue(f.root,state,f.stages)
                 control.run_attempt(f.root,folder,state,f.stages,session=repeat,witness=f.witness)
             self.assertEqual(f.state["status"],"needs_decision")
-            self.assertEqual(f.state["failures"],{"baseline":4})
+            self.assertEqual(f.state["failures"],{"baseline":2})
             self.assertIn("shape",f.state["open_findings"]["baseline"])
 
     def test_learning_recovery_after_journal_write_is_idempotent(self):
