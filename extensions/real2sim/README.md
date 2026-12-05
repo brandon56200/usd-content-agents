@@ -35,7 +35,7 @@ flowchart TD
     D -->|Accepted| A[Seal candidate, editable sources and proof]
     A -->|More passes| P
     A -->|Eight complete| H[Asset handoff or optional runtime and demo]
-    D -->|First review finds defects| F[Collect all defects for the responsible pass]
+    D -->|Revision needed| F[Combine current-pass fixes and miscellaneous revisions]
     F --> G[One revision session addresses the whole list]
     G --> V[Check the package, registered measurements and render]
     V -->|Passed| A
@@ -60,6 +60,8 @@ The scout can discover an unexpected defect and invent a test. The stable commit
 
 ## Customize the audits
 
+**Pass order is forward-only.** Each pass improves the asset along its stated objective. A completed pass stays completed. When a later comparison reveals a problem with earlier work, the coordinator records the affected feature and its evidence in `miscellaneous_revisions`. The current revision takes the item if that revision is still ahead. Otherwise the next pass receives it. A new miscellaneous observation by itself can travel forward without blocking the current pass. Unresolved items keep their IDs, are visible in `status`, and accompany the final handoff when no modeling passes remain. Failed automated measurements pause at the current step.
+
 Each numbered pass gets an initial build and an independent review. The scout and reviewer inventory relevant parts, views and states. A clean first review advances immediately. Otherwise, the coordinator collects the defects in `revision-list.json` and the builder answers every ID in one revision session. Once the package, registered measurements and native render pass, the next stage starts directly. The handoff records builder-reported changes, unresolved items and the exact evidence in `revision-handoff.json`. Later stages receive its path and outstanding IDs. Automatic admission establishes which checks ran. Visual judgments remain attributed to the builder or to the earlier review.
 
 - [Pass prompts](passes.json) select possible NVIDIA capabilities and give the scout, builder and reviewer different instructions. Edit a copy and supply `--playbook my-passes.json` at initialization. All eight objectives remain in order.
@@ -80,11 +82,11 @@ For a measurement you already trust, register an executable probe in the brief. 
 }
 ```
 
-The supplied [metric span probe](probes/metric_span.py) reopens the USD through OpenUSD. To add a solver, fixture, or optical test, register its standalone Python program using `--probe-dir` at initialization. Programs in that directory are operator-owned executable code. The controller freezes and hashes each selected script, sends a JSON request containing the candidate, digest, check, and parameters on standard input, and reads its JSON result on standard output. Return the independently calculated `candidate_sha256`, a `pass` or `fail` status and a finding. Return a named numerical measurement with matching units when the brief sets a limit. Installed tool dependencies must be available on the worker. Registered probes run again on subsequent modeling, runtime and close-up candidates. A failed instrument can reopen its owning pass even if the reviewer calls the asset acceptable.
+The supplied [metric span probe](probes/metric_span.py) reopens the USD through OpenUSD. To add a solver, fixture, or optical test, register its standalone Python program using `--probe-dir` at initialization. Programs in that directory are operator-owned executable code. The controller freezes and hashes each selected script, sends a JSON request containing the candidate, digest, check, and parameters on standard input, and reads its JSON result on standard output. Return the independently calculated `candidate_sha256`, a `pass` or `fail` status and a finding. Return a named numerical measurement with matching units when the brief sets a limit. Installed tool dependencies must be available on the worker. Registered probes run again on subsequent modeling, runtime and close-up candidates. A failed instrument goes into the current revision. At a revision handoff, a failing instrument pauses the current step.
 
 ## What gets saved
 
-An attempt records the original request, pre-edit findings, prompts, session logs, editable source, build receipt, native visual evidence, reviewer measurements, decisions and unresolved issues. The supervisor checks file identity and numerical limits, requires a disposition for every scout finding, and reopens downstream admissions when an earlier invariant breaks. The reviewer must establish the physical meaning of the measurements. Physical validation requires the relevant simulator and task-specific probes. The canonical stills cover only visual readback.
+An attempt records the original request, pre-edit findings, prompts, session logs, editable source, build receipt, native visual evidence, reviewer measurements, decisions and unresolved issues. The supervisor checks file identity and numerical limits, requires a disposition for every scout finding, and routes regressions into the upcoming edit while preserving completed passes. The reviewer must establish the physical meaning of the measurements. Physical validation requires the relevant simulator and task-specific probes. The canonical stills cover only visual readback.
 
 Use `status` to find the accepted passes, USDZ path, delivery candidate, active checkpoint and open findings. Use `resume` after fixing a tool outage or interrupted process. Completed phases are reused by hash. Supply changed observations or a revised use contract in a new versioned run, with the prior receipts and package in the inputs if useful. A blocked run returns exit code 3. A command or integrity error returns nonzero with the attempt intact. Per-run locks serialize asset edits. `python extensions/real2sim/batch.py runs/a runs/b --jobs 2` runs independent initialized assets with bounded concurrency. Provider billing limits belong to your execution environment.
 

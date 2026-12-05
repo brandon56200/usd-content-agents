@@ -121,7 +121,7 @@ class Fixture:
 
 
 class HarnessTests(unittest.TestCase):
-    def test_full_loop_rewinds_and_teaches(self):
+    def test_full_loop_repairs_regression_in_current_pass_and_teaches(self):
         with tempfile.TemporaryDirectory() as tmp:
             f=Fixture(Path(tmp))
             f.rewind=True
@@ -130,12 +130,14 @@ class HarnessTests(unittest.TestCase):
                 if f.state["status"]!="ready":
                     break
             self.assertEqual(f.state["status"],"complete")
-            self.assertEqual(f.state["failures"],{"affordance":1})
+            self.assertEqual(f.state["failures"],{"placement":1})
             self.assertEqual(f.state["open_findings"],{})
             self.assertEqual([stage for stage,role in f.calls if role=="native"],
-                             [*native.PASSES[:5],*native.PASSES[3:]])
+                             [*native.PASSES[:5],*native.PASSES[4:]])
             second=[h for h in f.state["history"] if h["stage"]=="placement"][-1]
             self.assertIn("sweep",c.read(f.root/second["attempt"]/"request.json")["open_findings"]["placement"])
+            self.assertIn("regression-affordance-placement",c.read(f.root/second["attempt"]/"revision-list.json"))
+            self.assertEqual(f.state["miscellaneous_revisions"],{})
             self.assertTrue(any(x["title"]=="Fixture gauge test" for x in knowledge.retrieve(f.store,"contact","gauge")))
             self.assertTrue(zipfile.is_zipfile(f.root/f.state["candidate"]["path"]))
 
@@ -174,15 +176,17 @@ class HarnessTests(unittest.TestCase):
             self.assertEqual(f.state["status"],"needs_observation")
             self.assertEqual(f.state["blocker"]["need"],"a measured fit")
 
-    def test_registered_probe_overrules_a_reviewer_and_reopens_earlier_pass(self):
+    def test_failed_earlier_probe_enters_current_repair(self):
         with tempfile.TemporaryDirectory() as tmp:
             f=Fixture(Path(tmp),probe=True)
             for _ in range(3):
                 f.step()
             self.assertEqual(f.state["history"][-1]["failed"],["baseline.shape"])
-            self.assertEqual(f.state["history"][-1]["route"],"baseline")
-            self.assertEqual(set(f.state["accepted"]),{"intake"})
-            self.assertIn("audit-baseline-shape",f.state["open_findings"]["baseline"])
+            self.assertEqual(f.state["history"][-1]["route"],"registration")
+            self.assertEqual(set(f.state["accepted"]),{"intake","baseline"})
+            self.assertIn("audit-baseline-shape",f.state["miscellaneous_revisions"])
+            req=c.read(c.issue(f.root,f.state,f.stages)/"request.json")
+            self.assertEqual((req["stage"],req["modeling_session"]),("registration","revision"))
 
     def test_real_console_entrypoint(self):
         cli=native.REPO/"agentic/packages/content_workflow_cli"

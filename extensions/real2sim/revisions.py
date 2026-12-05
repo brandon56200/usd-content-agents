@@ -35,7 +35,38 @@ def checklist(request, scout):
         key = finding["id"]
         if finding["action"] == "revise" or key in outstanding:
             result[key] = {**finding, "prior_review": outstanding.get(key)}
+    for key, item in {**request.get("miscellaneous_revisions",{}), **miscellaneous(request,scout)}.items():
+        if key in result:
+            result[key]["miscellaneous"] = item
+        else:
+            result[key] = dict(item, category="miscellaneous")
     return result
+
+
+def miscellaneous(request, record):
+    rows = record.get("miscellaneous_findings", [])
+    require(isinstance(rows,list), "Use a list for miscellaneous_findings")
+    result = {}
+    for row in rows:
+        require(isinstance(row,dict) and all(isinstance(row.get(k),str) and row[k].strip()
+                for k in ("id","finding","intervention","source","locator")), "Locate and describe each miscellaneous revision")
+        require(isinstance(row.get("proof"),list) and row["proof"] and row["id"] not in result,
+                "Supply evidence and a distinct ID for each miscellaneous revision")
+        result[row["id"]] = dict(row, check=None, detected_stage=request["stage"], attempt=request["attempt"])
+    return result
+
+
+def carry_responses(queue, plan, build, attempt):
+    """Close addressed items and keep unresolved edits available to the next author."""
+    for key,item in plan.items():
+        response = build["revision_responses"][key]
+        if response["status"] == "unresolved":
+            carried = dict(item.get("miscellaneous",item))
+            carried.setdefault("attempt",attempt)
+            carried.setdefault("finding",item.get("symptom",response["reason"]))
+            queue[key] = dict(carried,last_reason=response["reason"],last_attempt=attempt)
+        else:
+            queue.pop(key,None)
 
 
 def review_findings(request, scout, review, sources):

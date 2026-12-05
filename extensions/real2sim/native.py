@@ -72,7 +72,7 @@ The complete stage and evidence context follows. Open the referenced files to in
 
 For a numbered pass the candidate is a self-contained USDZ. Include editable[] listing run-relative files for editable construction sources or a complete reproducible construction recipe. Every reference must be local to this build workspace or already sealed by an accepted stage. For runtime and closeups return a USDZ. For film return a ZIP including the exact parent USDZ and the agreed deliverables.
 When evidence or tooling prevents work, return {{"blocked":{{"kind":"observation or tool","need":"specific missing input","why":"claim it prevents"}}}}. A correctable asset flaw goes through repair.
-A review must address every scout finding via dispositions keyed by its ID. Each disposition has status (resolved, verified, open or unknown), finding and proof (a subset of the associated check's independent proof). Open/unknown findings require a failing/unknown check. New defects discovered during independent review belong to an actual failed check or regression with proof and a repair route. Include still-open prior issues when deriving a new scout plan.
+A review must address every scout finding via dispositions keyed by its ID. Each disposition has status (resolved, verified, open or unknown), finding and proof (a subset of the associated check's independent proof). Open/unknown findings require a failing/unknown check. Record in-scope defects under a failed check and put out-of-scope work in miscellaneous_findings. Attribute regressions to earlier features and route all edits forward. Include still-open prior issues when deriving a new scout plan.
 Return just the role's JSON object in the final response. The supervisor writes the receipt."""
 
 

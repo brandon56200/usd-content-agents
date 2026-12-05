@@ -14,6 +14,8 @@ Return a JSON object with builder (your build-role identity), candidate (run-rel
 
 When revision_list is supplied, address the entire list in this single authoring session and deliver one candidate. Group related edits and recheck interactions before packaging. In revision_responses return an object keyed by every exact revision_list ID with {status, reason}; status is "changed", "retained" or "unresolved". Explain the edit, evidence for retaining the feature, or specific obstacle. Return {} for an empty list.
 
-If modeling_session is "recheck", return the exact current candidate path and inspect it without editing. Report discovered problems for independent verification and routing. This occurs when a correction in an earlier pass invalidated a later acceptance.
+If modeling_session is "recheck", return the exact current candidate path and inspect it without editing. Report discovered problems for independent verification and routing. This mode supports previously issued requests.
+
+Address miscellaneous entries alongside the main objective. If a fix remains, report unresolved with a reason so the next edit receives it. Report newly discovered out-of-scope work in miscellaneous_findings with id, finding, intervention, source, locator and proof from your workspace. In a delivery package include the remaining list and evidence. A historical instruction to revisit an earlier feature identifies the work to do in the current session. Pass numbers only move forward.
 
 When after_revision is advance_after_automated_checks, complete your own checks of the entire agreed list before returning the package. State any unresolved items candidly. The coordinator passes your recorded changes, limitations and automated results to the next stage directly.

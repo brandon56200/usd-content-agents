@@ -138,7 +138,7 @@ def init(args):
     pins.update({p.relative_to(root).as_posix():digest(p) for p in (root/"probes").glob("*.py")})
     store=(args.knowledge_store or knowledge.default_store()).resolve()
     save(root / "state.json",dict(stage=0, status="ready", candidate=None, accepted={}, history=[], failures={}, pins=pins, pending=None,
-         run_id=uuid.uuid4().hex,knowledge_store=str(store),revision=commit,phases={},open_findings={},revision_sessions={},revision_handoffs={}))
+         run_id=uuid.uuid4().hex,knowledge_store=str(store),revision=commit,phases={},open_findings={},revision_sessions={},revision_handoffs={},miscellaneous_revisions={}))
     print(f"Indexed {len(manifest)} files for {brief['asset']} in {root}")
 
 def check_inputs(root, state):
@@ -175,11 +175,12 @@ def issue(root,state,stages):
     request["pass_number"] = native.PASSES.index(g["id"])+1 if g["id"] in native.PASSES else None
     request["upstream_revision"] = state["revision"]
     request["open_findings"] = state["open_findings"]
+    request["miscellaneous_revisions"] = state.get("miscellaneous_revisions",{})
     if "revision_handoffs" in state:
         request["prior_revision_handoffs"] = state["revision_handoffs"]
     if g["id"] in native.PASSES and "revision_sessions" in state:
         stage = g["id"]
-        is_revision = bool(state["open_findings"].get(stage))
+        is_revision = bool(state["open_findings"].get(stage) or state["failures"].get(stage))
         if is_revision:
             require(stage not in state["revision_sessions"], "This pass already used its consolidated revision")
             state["revision_sessions"][stage] = folder.name
@@ -216,6 +217,21 @@ def issue(root,state,stages):
     save(root/"state.json",state)
     return folder
 
+def miscellaneous_proof(root, folder, room, req, record):
+    items = revisions.miscellaneous(req,record)
+    if not items:
+        return []
+    sources = read(root/"observations.json")
+    paths = []
+    for item in items.values():
+        require(item["source"] in sources, "Cite an observation for the miscellaneous finding")
+        for name in item["proof"]:
+            p = local(folder,name)
+            require(p.is_relative_to(room.resolve()) and p.name not in {"answer.json","prompt.txt","session.log"},
+                    "Attach evidence from the reporting worker for a miscellaneous finding")
+            paths.append(p)
+    return paths
+
 def readme_contract():
     return ("Build in the attempt folder. Return a run-relative, self-contained candidate file: observation briefing at intake, packaged asset for model stages and the agreed asset/media bundle at release. "
             "A new review session reopens the exact candidate, tests each gate with direct evidence, and reruns all affected earlier invariants. "
@@ -224,6 +240,7 @@ def readme_contract():
 
 def validate(root,folder,state,stages):
     g=stages[state["stage"]]
+    req=read(folder/"request.json")
     brief=read(root/"brief.json")
     build,review=read(folder/"build.json"),read(folder/"review.json")
     if state.get("request_sha256"):
@@ -248,6 +265,13 @@ def validate(root,folder,state,stages):
                     {"answer.json","prompt.txt","session.log"},"Attach independent proof made in the review workspace")
             sealed[proof.relative_to(root).as_posix()]=digest(proof)
     inputs=read(root/"observations.json")
+    queue=state.setdefault("miscellaneous_revisions",{})
+    plan=read(folder/"revision-list.json") if "modeling_session" in req else req.get("miscellaneous_revisions",{})
+    revisions.carry_responses(queue,plan,build,folder.name)
+    queue.update(revisions.miscellaneous(req,build))
+    for p in miscellaneous_proof(root,folder,folder/review["_workdir"],req,review):
+        sealed[p.relative_to(root).as_posix()]=digest(p)
+    queue.update(revisions.miscellaneous(req,review))
     failed=[]
     for key,test in review["checks"].items():
         full=g["id"]+"."+key
@@ -276,8 +300,8 @@ def validate(root,folder,state,stages):
                 failed.append(full)
             if owner != g["id"]:
                 if measured["status"]=="fail":
-                    state["open_findings"].setdefault(owner,{})["audit-"+owner+"-"+key] = dict(
-                        check=key, finding=measured["finding"], attempt=folder.name)
+                    queue["audit-"+owner+"-"+key] = dict(check=None, origin_check=full, detected_stage=g["id"],
+                        finding=measured["finding"], proof=[measured["proof"]], attempt=folder.name)
                 continue
             verdict=review["checks"][key]
             if full in brief["limits"] and verdict["status"]=="pass":
@@ -297,7 +321,6 @@ def validate(root,folder,state,stages):
             require(d["status"] in ("resolved","verified","open","unknown"), "Invalid finding disposition")
             require(d["status"] not in ("open","unknown") or test["status"] in ("fail","unknown"),
                     "An open finding must reopen its check")
-        req=read(folder/"request.json")
         open_items = revisions.review_findings(req,scout,review,inputs) if "modeling_session" in req else {}
         for f in findings:
             d = decisions[f["id"]]
@@ -321,6 +344,10 @@ def validate(root,folder,state,stages):
                 open_items[audit_id] = dict(check=key, finding=test["finding"], attempt=folder.name)
         if open_items:
             state["open_findings"][g["id"]] = open_items
+            for key,item in open_items.items():
+                if key in req.get("miscellaneous_revisions",{}) or (key in plan and
+                        ("miscellaneous" in plan[key] or plan[key].get("category")=="miscellaneous")):
+                    queue[key] = item
         else:
             state["open_findings"].pop(g["id"],None)
     # Every admitted earlier gate gets an explicit carry-forward or fresh regression witness.
@@ -333,36 +360,30 @@ def validate(root,folder,state,stages):
             evidence(r["proof"])
         if r["status"]=="fail":
             failed.append(key)
-            if "revision_sessions" in state and key in native.PASSES:
-                state["open_findings"].setdefault(key,{})["regression-"+key]=dict(
-                    check=None, finding=r["reason"], proof=r["proof"], attempt=folder.name)
+            links=r.get("finding_ids",[])
+            current=state["open_findings"].get(g["id"],{})
+            require(isinstance(links,list) and all(i in current or i in queue for i in links),
+                    "Link a regression to reported finding IDs")
+            for issue in links or ["regression-"+key+"-"+g["id"]]:
+                item=queue.setdefault(issue,dict(current.get(issue,{})))
+                item.setdefault("finding",r["reason"])
+                item.update(check=None,detected_stage=g["id"])
+                item.setdefault("regressions",{})[key]=dict(reason=r["reason"],proof=r["proof"],attempt=folder.name)
     for n in ("review.json","build.json","request.json"):
         sealed[(folder/n).relative_to(root).as_posix()]=digest(folder/n)
     candidate=dict(path=path.relative_to(root).as_posix(),sha256=sha)
     hist=dict(stage=g["id"], attempt=folder.relative_to(root).as_posix(), candidate=candidate, failed=failed, residuals=review["residuals"])
-    previous=dict(state["accepted"])
     if failed:
-        ids=[s["id"] for s in stages]
-        broken_prior=[ids.index(k) for k,r in review["regressions"].items() if r["status"]=="fail"]
-        broken_prior.extend(ids.index(k.split(".")[0]) for k,r in instruments.items()
-                            if r["status"]=="fail" and k.split(".")[0] in state["accepted"])
-        target=review.get("repair_stage",ids[min(broken_prior)] if broken_prior else g["id"])
-        require(target in ids[:state["stage"]+1], "A failure needs a current/earlier repair route")
-        require(not broken_prior or ids.index(target)<=min(broken_prior), "Reopen the earliest failed prior gate")
-        instruction=review.get("repair_instruction") or "Reopen the failed checks against their signed bounds and repeat on a new candidate: "+", ".join(failed)
+        target=g["id"]
+        instruction=review.get("repair_instruction") or "Address these findings together in the current revision: "+", ".join(failed)
         hist.update(route=target,instruction=instruction)
         state["failures"][target]=state["failures"].get(target,0)+1
-        state["stage"]=ids.index(target)
-        state["accepted"]={k:v for k,v in state["accepted"].items() if ids.index(k)<state["stage"]}
-        if target in native.PASSES and "revision_sessions" in state:
-            if not state["open_findings"].get(target):
-                state["open_findings"][target]={"route-"+target:dict(check=None, finding=instruction, attempt=folder.name)}
-        exhausted = set(state.get("revision_sessions",{})) & set(state["open_findings"])
+        exhausted = target in state.get("revision_sessions",{})
         if exhausted or (("revision_sessions" not in state or target not in native.PASSES)
                          and state["failures"][target]>brief.get("max_repairs",3)):
             state["status"]="needs_decision"
             if exhausted:
-                state["blocker"]=dict(kind="revision",need="Review remaining defects for "+", ".join(sorted(exhausted)),
+                state["blocker"]=dict(kind="revision",need="Review remaining defects for "+target,
                                       why="The single consolidated revision was used. See open_findings and the latest review.")
         if review.get("missing_observation"):
             require(any(c["status"]=="unknown" for c in review["checks"].values()),"An evidence escalation needs a required unknown")
@@ -374,15 +395,13 @@ def validate(root,folder,state,stages):
         if state["stage"]==len(stages):
             state["status"]="complete"
     if "knowledge_store" in state:
-        withdrawn=[state["run_id"]+"--"+Path(v["attempt"]).name for k,v in previous.items() if k not in state["accepted"]]
-        event=knowledge.packet(root,folder,state,g,brief,review,failed,withdrawn,sealed)
+        event=knowledge.packet(root,folder,state,g,brief,review,failed,[],sealed)
         if event:
             eventpath=folder/"knowledge-event.json"
             save(eventpath,event)
             state["knowledge_outbox"]={"path":eventpath.relative_to(root).as_posix(),"sha256":digest(eventpath)}
             hist["knowledge_event"]=event["id"]
-    # A rejected delivery ZIP is useful evidence. Its parent USDZ remains the
-    # working asset for both editorial retries and rewinds to modeling passes.
+    # An editorial retry needs the model as its parent, not the rejected ZIP.
     working_asset=old if failed and g["id"]=="film" else candidate
     state.update(candidate=working_asset,pending=None,request_sha256=None,phases={})
     state.pop("revision_build_workspace",None)
@@ -415,7 +434,7 @@ def scout_proof(root, folder, room, req, scout):
     if "modeling_session" in req:
         revisions.coverage(scout.get("coverage"), checks, inputs, index)
         require(all(f.get("action") in ("revise","verify") for f in findings), "Classify every scout finding as revise or verify")
-    return proof
+    return proof + miscellaneous_proof(root,folder,room,req,scout)
 
 
 def build_proof(root, room, req, build):
@@ -431,10 +450,11 @@ def build_proof(root, room, req, build):
     require(build["sha256"] == digest(p), "Build returned an incorrect candidate hash")
     if req["stage"] in (*native.PASSES, "runtime", "closeups"):
         require(p.suffix.lower() == ".usdz" and zipfile.is_zipfile(p), "Return a self-contained USDZ for this gate")
-    paths = [p]
+    paths = [p] + miscellaneous_proof(root,room.parent,room,req,build)
+    if "revision_list" in req:
+        revisions.build_responses(req["revision_list"],build)
     if req["stage"] in native.PASSES:
         if "modeling_session" in req:
-            revisions.build_responses(req["revision_list"],build)
             if req["modeling_session"]=="recheck":
                 require(build["candidate"]==old["path"], "Recheck the current package before scheduling another edit")
         require(build.get("reproduction") and isinstance(build.get("editable"),list) and build["editable"],
@@ -498,6 +518,12 @@ def advance_revision(root, folder, state, stages, *, existing_findings=None):
     residuals = {key:dict(reason=row["reason"], check=plan[key]["check"])
                  for key,row in build["revision_responses"].items() if row["status"]=="unresolved"}
     residuals.update(existing_findings or {})
+    queue=state.setdefault("miscellaneous_revisions",{})
+    revisions.carry_responses(queue,plan,build,folder.name)
+    new_items=revisions.miscellaneous(req,build)
+    queue.update(new_items)
+    queue.update(existing_findings or {})
+    residuals.update(new_items)
     report = dict(stage=stage, candidate=candidate, admission="automated_revision_handoff",
                   revision_responses=build["revision_responses"], measurements=measurements,
                   render="native.json", residuals=residuals)
@@ -548,6 +574,8 @@ def run_attempt(root, folder, state, stages, *, session=native.session, witness=
             context[prev] = read(folder/(prev+".json"))
         if "modeling_session" in req and "scout" in state["phases"]:
             context["revision_list"] = read(folder/"revision-list.json")
+        elif req.get("miscellaneous_revisions") and "modeling_session" not in req:
+            context["revision_list"] = req["miscellaneous_revisions"]
         if role == "probes":
             record,files=native.probe_results(root,folder,context["build"],instruments,brief)
         elif role == "native":
@@ -658,6 +686,7 @@ def main():
             summary["blocker"]=state.get("blocker")
             summary["completed_phases"]=list(state["phases"])
             summary["open_findings"]=state["open_findings"]
+            summary["miscellaneous_revisions"]=state.get("miscellaneous_revisions",{})
             if "revision_sessions" in state:
                 summary["revision_sessions"]=state["revision_sessions"]
             if "revision_handoffs" in state:

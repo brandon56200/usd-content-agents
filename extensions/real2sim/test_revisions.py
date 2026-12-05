@@ -140,6 +140,51 @@ class RevisionTests(unittest.TestCase):
         self.assertIn("scouted region", self.f.state["blocker"]["need"])
         self.assertNotIn("baseline", self.f.state["accepted"])
 
+    def test_later_regression_with_spent_baseline_revision_uses_registration_slot(self):
+        self.step(self.first_review)
+        self.f.step()
+        accepted = self.f.state["accepted"]["baseline"]
+        def review(req,role,record):
+            if role=="review":
+                self.add_misc(record,"bracket")
+                record["regressions"]["baseline"].update(status="fail",reason="Bracket crosses the crossmember",
+                                                         finding_ids=["bracket"])
+                record["repair_stage"]="baseline"
+        self.step(review)
+        state=self.f.state
+        self.assertEqual(state["status"],"ready")
+        self.assertEqual(state["accepted"]["baseline"],accepted)
+        self.assertEqual(state["history"][-1]["route"],"registration")
+        self.assertIn("baseline",state["miscellaneous_revisions"]["bracket"]["regressions"])
+        def fixed(req,role,record):
+            if role=="build":
+                self.assertEqual(set(req["revision_list"]),{"bracket"})
+                self.assertEqual(req["modeling_session"],"revision")
+        self.step(fixed)
+        self.assertEqual(self.f.state["stage"],3)
+        self.assertEqual(self.f.state["accepted"]["baseline"],accepted)
+        self.assertEqual(self.f.state["miscellaneous_revisions"],{})
+
+    @staticmethod
+    def add_misc(record,key):
+        evidence=next(iter(record["checks"].values()))["proof"]
+        record["miscellaneous_findings"]=[dict(id=key,finding="Misplaced fixture",intervention="Align it",
+            source="inputs/observation.txt",locator="photo 1",proof=evidence)]
+
+    def test_optional_finding_travels_to_next_build_then_delivery(self):
+        self.step(lambda q,role,r: self.add_misc(r,"fixture") if role=="review" else None)
+        self.assertEqual(self.f.state["stage"],2)
+        def defer(req,role,record):
+            if role=="build":
+                self.assertIn("fixture",req["revision_list"])
+                record["revision_responses"]["fixture"]=dict(status="unresolved",reason="Needs a clearer view")
+        for _ in range(10):
+            self.step(defer)
+            if self.f.state["status"]=="complete":
+                break
+        self.assertEqual(self.f.state["status"],"complete")
+        self.assertEqual(self.f.state["miscellaneous_revisions"]["fixture"]["last_reason"],"Needs a clearer view")
+
     def test_interrupted_revision_recovers_existing_answer_without_another_build(self):
         self.step(self.first_review)
         state = self.f.state
