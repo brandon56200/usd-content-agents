@@ -583,6 +583,27 @@ def supply_evidence(root, state, session=native.session):
     return True
 
 
+def queue_builder_views(root, folder, state, answer):
+    """Only delivery builders may delegate a capture of a specific saved USDZ."""
+    req = read(folder / "request.json")
+    require(req["stage"] in ("runtime", "closeups", "film") and state["pending"] == folder.relative_to(root).as_posix()
+            and digest(folder / "request.json") == state["request_sha256"], "Expected the pinned delivery request")
+    require(answer.parent.parent == folder and answer.parent.name.startswith("build-") and answer.name == "answer.json",
+            "Expected this attempt's delivery builder receipt")
+    record = read(answer)
+    block = record["blocked"]
+    require(block["kind"] == "tool" and block.get("need") and block.get("why"), "Expected a render tool blocker")
+    candidate = dict(path=record["candidate"], sha256=record["sha256"])
+    path = local(root, candidate["path"])
+    require(path.suffix.lower() == ".usdz" and digest(path) == candidate["sha256"] and
+            (path.is_relative_to(answer.parent) or candidate == state["candidate"]), "Expected the builder's exact USDZ")
+    need = (block["need"] + " " + block["why"] + " Use the registered capture in " +
+            answer.parent.relative_to(root).as_posix() + ". Read the saved capture settings and cover its complete sequence and repeats.")
+    request = folder / "builder_view_request.json"
+    save(request, dict(candidate=candidate,need=need,blocked_receipt=answer.relative_to(root).as_posix()))
+    state["phases"]["builder_view_request"] = {p.relative_to(root).as_posix():digest(p) for p in (request, answer)}
+
+
 def run_attempt(root, folder, state, stages, *, session=native.session, witness=native.witness):
     req = read(folder/"request.json")
     brief = read(root/"brief.json")
@@ -599,6 +620,8 @@ def run_attempt(root, folder, state, stages, *, session=native.session, witness=
         roles = ("build",*extra,*measurements,"review")
     else:
         roles = ("build","review")
+    if "builder_view_request" in state["phases"]:
+        roles = ("builder_views", *roles)
     for role in roles:
         if role in state["phases"]:
             continue
@@ -613,6 +636,11 @@ def run_attempt(root, folder, state, stages, *, session=native.session, witness=
             context["revision_list"] = req["miscellaneous_revisions"]
         if role == "probes":
             record,files=native.probe_results(root,folder,context["build"],instruments,brief)
+        elif role == "builder_views":
+            capture = context["builder_view_request"]
+            record = recovery.collect(root,folder/"builder-host-views",capture["candidate"],"host_views",
+                                      capture["need"],brief,session)
+            files = [local(root, row["path"]) for row in record["files"]]
         elif role == "delivery_evidence":
             previous = req["supplementary_evidence"]
             build = context["build"]
@@ -648,6 +676,12 @@ def run_attempt(root, folder, state, stages, *, session=native.session, witness=
                         block = record["blocked"]
                         require(block.get("kind") in ("observation","tool") and block.get("need") and block.get("why"),
                                 "Describe the missing observation or tool and what it prevents")
+                        if (role == "build" and req["stage"] in ("runtime","closeups","film")
+                                and block.get("kind") == "tool" and block.get("evidence_kind") == "host_views"
+                                and "builder_view_request" not in state["phases"]):
+                            queue_builder_views(root,folder,state,room/"answer.json")
+                            save(root/"state.json",state)
+                            return run_attempt(root,folder,state,stages,session=session,witness=witness)
                         state.update(status="needs_"+block["kind"], blocker=block)
                         if single_builder and block["kind"]=="tool":
                             state.pop("revision_build_workspace",None)

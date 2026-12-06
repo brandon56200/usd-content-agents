@@ -125,6 +125,42 @@ class RecoveryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             r.check_trace(path,"abc")
 
+    def test_blocked_delivery_builder_receives_host_capture_without_reissuing_attempt(self):
+        for legacy in (False,True):
+            with self.subTest(legacy=legacy):
+                base=self.base/str(legacy)
+                base.mkdir()
+                f=Fixture(base)
+                while f.stages[f.state["stage"]]["id"] != "runtime":
+                    f.step()
+                state=f.state
+                folder=c.issue(f.root,state,f.stages)
+                def worker(req,role,room,brief):
+                    if role=="build" and "builder_views" not in req:
+                        room.mkdir()
+                        block=dict(kind="tool",need="OVRTX frames",why="missing GPU")
+                        if not legacy:
+                            block["evidence_kind"]="host_views"
+                        rec=dict(candidate=state["candidate"]["path"],sha256=state["candidate"]["sha256"],blocked=block)
+                        c.save(room/"answer.json",rec)
+                        return rec
+                    self.assertEqual(req["builder_views"]["candidate_sha256"],state["candidate"]["sha256"])
+                    return f.session(req,role,room,brief)
+                def collect(root,output,candidate,kind,need,brief,session):
+                    self.assertEqual(candidate,state["candidate"])
+                    self.assertIn("build-",need)
+                    return dict(candidate_sha256=candidate["sha256"],files=[])
+                with patch("recovery.collect",side_effect=collect) as capture:
+                    c.run_attempt(f.root,folder,state,f.stages,session=worker,witness=f.witness)
+                    if legacy:
+                        self.assertEqual(state["status"],"needs_tool")
+                        recover_run.migrate(f.root,state["revision"],"fix","builder_views")
+                        state=f.state
+                        state.update(status="ready",blocker=None)
+                        c.run_attempt(f.root,folder,state,f.stages,session=worker,witness=f.witness)
+                    self.assertEqual(capture.call_count,1)
+                self.assertEqual(f.state["accepted"]["runtime"]["attempt"],folder.relative_to(f.root).as_posix())
+
 
 class MatchedViewTests(unittest.TestCase):
     def test_dark_second_view_restarts_all_views_with_one_gain(self):

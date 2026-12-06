@@ -32,6 +32,13 @@ def migrate(root, old, new, kind):
         c.require(c.digest(c.local(root, report["candidate"])) == report["sha256"] and
                   recovery.invalid_sources(report, c.read(root / "observations.json")), "Expected an intact built candidate and rejected source")
         state.update(status="ready", blocker=None)
+    elif kind == "builder_views":
+        c.require(state["status"] == "needs_tool" and state["pending"] and
+                  "ovrtx" in str(state.get("blocker", {})).lower(), "Expected a pending OVRTX tool request")
+        folder = c.local(root, state["pending"] + "/request.json").parent
+        answers = [p for p in folder.glob("build-*/answer.json") if c.read(p).get("blocked") == state["blocker"]]
+        c.require(len(answers) == 1, "Identify a unique matching blocked builder receipt")
+        c.queue_builder_views(root,folder,state,answers[0])
     else:
         c.require(kind in recovery.KINDS and state["status"] == "needs_observation" and not state["pending"],
                   "Expected a paused independent review")
@@ -54,7 +61,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path)
     parser.add_argument("--from-revision", required=True)
-    parser.add_argument("--kind", choices=("citations", *recovery.KINDS), required=True)
+    parser.add_argument("--kind", choices=("citations", "builder_views", *recovery.KINDS), required=True)
     args = parser.parse_args()
     new = native.revision()
     subprocess.run(["git", "merge-base", "--is-ancestor", args.from_revision, new], cwd=native.REPO, check=True)
