@@ -14,6 +14,7 @@ import uuid
 import zipfile
 import knowledge
 import native
+import recovery
 import revisions
 
 KIT = Path(__file__).resolve().parent
@@ -142,6 +143,8 @@ def init(args):
     print(f"Indexed {len(manifest)} files for {brief['asset']} in {root}")
 
 def check_inputs(root, state):
+    for result in state.get("supplementary_evidence", {}).values():
+        recovery.check_bindings(root, result["files"])
     for file, checksum in {**state["pins"], **read(root/"observations.json")}.items():
         require(digest(local(root,file)) == checksum, "Run input changed: "+file)
     if state["candidate"]:
@@ -174,6 +177,8 @@ def issue(root,state,stages):
     request["play"] = read(root/"passes.json").get(g["id"], {})
     request["pass_number"] = native.PASSES.index(g["id"])+1 if g["id"] in native.PASSES else None
     request["upstream_revision"] = state["revision"]
+    if g["id"] in state.get("supplementary_evidence", {}):
+        request["supplementary_evidence"] = state["supplementary_evidence"][g["id"]]
     request["open_findings"] = state["open_findings"]
     request["miscellaneous_revisions"] = state.get("miscellaneous_revisions",{})
     if "revision_handoffs" in state:
@@ -224,7 +229,11 @@ def miscellaneous_proof(root, folder, room, req, record):
     sources = read(root/"observations.json")
     paths = []
     for item in items.values():
-        require(item["source"] in sources, "Cite an observation for the miscellaneous finding")
+        if item.get("source_kind", "observation") == "generated":
+            require(item["source"] in item["proof"], "A generated source must be the finding's own attached proof")
+        else:
+            require(item.get("source_kind", "observation") == "observation" and item["source"] in sources,
+                    "Cite an observation for the miscellaneous finding")
         for name in item["proof"]:
             p = local(folder,name)
             require(p.is_relative_to(room.resolve()) and p.name not in {"answer.json","prompt.txt","session.log"},
@@ -388,6 +397,8 @@ def validate(root,folder,state,stages):
         if review.get("missing_observation"):
             require(any(c["status"]=="unknown" for c in review["checks"].values()),"An evidence escalation needs a required unknown")
             hist["missing_observation"]=review["missing_observation"]
+            if review.get("evidence_kind") in recovery.KINDS:
+                hist["evidence_kind"] = review["evidence_kind"]
             state["status"]="needs_observation"
     else:
         state["accepted"][g["id"]]=dict(attempt=hist["attempt"],candidate_sha256=sha,sealed=sealed)
@@ -549,6 +560,29 @@ def advance_revision(root, folder, state, stages, *, existing_findings=None):
     return hist
 
 
+def supply_evidence(root, state, session=native.session):
+    if state["status"] != "needs_observation" or state["pending"] or not state["history"]:
+        return False
+    last = state["history"][-1]
+    kind = state.get("evidence_requests", {}).get(last["attempt"], last.get("evidence_kind"))
+    if kind not in recovery.KINDS or last["stage"] in state.get("revision_sessions", {}):
+        return False
+    require(last["candidate"] == state["candidate"] and bool(last["failed"]), "Evidence request has a stale parent")
+    check_inputs(root, state)
+    parent = (root / last["attempt"]).resolve()
+    require(parent.parent == (root / "attempts").resolve(), "Invalid evidence attempt")
+    result = recovery.measure(root, parent / ("supplement-" + kind), state["candidate"], kind,
+                              last["missing_observation"], read(root / "brief.json"), session)
+    if not result["assessment"]["usable"]:
+        state["blocker"] = dict(kind="observation", need=last["missing_observation"], why=result["assessment"]["finding"])
+        save(root / "state.json", state)
+        return False
+    state.setdefault("supplementary_evidence", {})[last["stage"]] = result
+    state.update(status="ready", blocker=None)
+    save(root / "state.json", state)
+    return True
+
+
 def run_attempt(root, folder, state, stages, *, session=native.session, witness=native.witness):
     req = read(folder/"request.json")
     brief = read(root/"brief.json")
@@ -569,7 +603,7 @@ def run_attempt(root, folder, state, stages, *, session=native.session, witness=
             continue
         check_inputs(root,state)
         require(digest(folder/"request.json")==state["request_sha256"], "Issued request changed")
-        context = dict(req, role=role)
+        context = dict(req, role=role, upstream_revision=state["revision"])
         for prev in state["phases"]:
             context[prev] = read(folder/(prev+".json"))
         if "modeling_session" in req and "scout" in state["phases"]:
@@ -617,7 +651,9 @@ def run_attempt(root, folder, state, stages, *, session=native.session, witness=
                             save(plan,revisions.checklist(req,record))
                             files.append(plan)
                     elif role == "build":
+                        record, citation_files = recovery.correct_citations(root,folder,room,context,record,brief,session)
                         files = build_proof(root,room,context,record)
+                        files.extend(citation_files)
                     else:
                         # Recheck all producer checkpoints after the independent reviewer ran.
                         check_inputs(root,state)
@@ -640,6 +676,25 @@ def run_attempt(root, folder, state, stages, *, session=native.session, witness=
         state["phases"][role] = {p.relative_to(root).as_posix():digest(p) for p in [*files,receipt]}
         save(root/"state.json",state)
     if handoff:
+        if req.get("supplementary_evidence"):
+            previous = req["supplementary_evidence"]
+            build = read(folder / "build.json")
+            candidate = dict(path=build["candidate"], sha256=build["sha256"])
+            result = recovery.measure(root, folder / "revised-evidence", candidate, previous["kind"],
+                                      previous["need"], brief, session)
+            if not result["assessment"]["usable"]:
+                state.update(status="needs_observation", blocker=dict(kind="observation", need=previous["need"],
+                             why=result["assessment"]["finding"]))
+                save(root / "state.json", state)
+                return None
+            measured = folder / "supplementary-result.json"
+            save(measured, result)
+            state["phases"]["supplementary-result"] = {row["path"]:row["sha256"] for row in result["files"]}
+            state["phases"]["supplementary-result"][measured.relative_to(root).as_posix()] = digest(measured)
+            if result["assessment"]["outcome"] != "pass":
+                residual = {"supplement-" + previous["kind"]:dict(check=None, finding=result["assessment"]["finding"],
+                            attempt=folder.name, detected_stage=req["stage"], proof=[measured.name])}
+                return advance_revision(root,folder,state,stages,existing_findings=residual)
         return advance_revision(root,folder,state,stages)
     raise ValueError("Attempt ended before independent review")
 
@@ -678,6 +733,9 @@ def main():
         if args.action=="resume" and state["status"]=="needs_tool":
             state.update(status="ready", blocker=None)
             save(root/"state.json",state)
+        if args.action in ("run","resume") and state["status"] == "needs_observation":
+            require(native.revision() == state["revision"], "Checkout revision changed")
+            supply_evidence(root, state)
         if args.action=="status" or state["status"]!="ready":
             summary={k:state[k] for k in ("status","stage","pending","candidate","failures")}
             summary["stage_name"]=stages[state["stage"]]["title"] if state["stage"]<len(stages) else "Released"
@@ -714,6 +772,8 @@ def main():
                 return 3
             knowledge.flush(root,state)
             print(result["stage"],"repair" if result["failed"] else "accepted",state["status"],flush=True)
+            if state["status"] == "needs_observation":
+                supply_evidence(root, state)
             if state["status"]!="ready":
                 return 0 if state["status"]=="complete" else 3
 

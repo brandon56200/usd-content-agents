@@ -86,6 +86,14 @@ The supplied [metric span probe](probes/metric_span.py) reopens the USD through 
 
 ## What gets saved
 
+### Recovering evidence on a paused run
+
+An original observation uses its exact indexed path and a locator. A miscellaneous finding about generated geometry or simulation may instead use `source_kind="generated"` and cite a file in that finding's own proof. A read-only citation worker can amend the source fields of an existing builder receipt. The coordinator verifies the package digest and retains both receipts.
+
+For missing evidence the reviewer may request `host_views` for frozen-camera NVIDIA renders or `loaded_pickup` for a coupled CPU physics trial. The first needs an inspection stage composed with the exact USDZ. The second needs an installed CPU solver, individual wheel measurements, a supported loaded trial and two counterfactuals. Each has an independent assessment and repeats on the revised package. Negative results remain visible to the next pass. Requests for genuinely missing real-world observations still pause for input.
+
+For an existing paused run with one of these specific blockers, check out the intended descendant commit and run `python extensions/real2sim/recover_run.py RUN --from-revision OLD_COMMIT --kind citations` (or `host_views` or `loaded_pickup` for a reviewed observation gap). Then use the usual `content-workflow-cli real2sim resume RUN`. The upgrade retains a digest-named copy of the original checkpoint, verifies the existing evidence and leaves the modeling-session count intact.
+
 An attempt records the original request, pre-edit findings, prompts, session logs, editable source, build receipt, native visual evidence, reviewer measurements, decisions and unresolved issues. The supervisor checks file identity and numerical limits, requires a disposition for every scout finding, and routes regressions into the upcoming edit while preserving completed passes. The reviewer must establish the physical meaning of the measurements. Physical validation requires the relevant simulator and task-specific probes. The canonical stills cover only visual readback.
 
 Use `status` to find the accepted passes, USDZ path, delivery candidate, active checkpoint and open findings. Use `resume` after fixing a tool outage or interrupted process. Completed phases are reused by hash. Supply changed observations or a revised use contract in a new versioned run, with the prior receipts and package in the inputs if useful. A blocked run returns exit code 3. A command or integrity error returns nonzero with the attempt intact. Per-run locks serialize asset edits. `python extensions/real2sim/batch.py runs/a runs/b --jobs 2` runs independent initialized assets with bounded concurrency. Provider billing limits belong to your execution environment.
