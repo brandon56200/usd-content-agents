@@ -13,6 +13,13 @@ from test_harness import Fixture
 
 
 class RecoveryTests(unittest.TestCase):
+    def test_structured_missing_observation_carries_the_requested_measurement(self):
+        request = {"check":"native","need":"Fixed camera repeats","why":"The host GPU is required"}
+        self.assertEqual(r.evidence_need(request),"native\nFixed camera repeats\nThe host GPU is required")
+        self.assertEqual(r.evidence_need("held P4"),"held P4")
+        with self.assertRaises(ValueError):
+            r.evidence_need({"why":"GPU"})
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

@@ -114,10 +114,21 @@ def check_trace(path, candidate_sha):
     return trace
 
 
+def evidence_need(value):
+    if isinstance(value, dict):
+        detail = value.get("need")
+        require(isinstance(detail, str) and detail.strip(), "Missing requested evidence")
+        parts = [value.get("check"), detail, value.get("why")]
+        return "\n".join(p.strip() for p in parts if isinstance(p, str) and p.strip())
+    require(isinstance(value, str) and value.strip(), "Missing requested evidence")
+    return value
+
+
 def collect(root, parent, candidate, kind, need, brief, session):
     """Produce evidence once per request/candidate. Independent assessment can report defects."""
     from host_views import render_views
-    require(kind in KINDS and isinstance(need, str) and need.strip(), "Unsupported supplementary evidence request")
+    require(kind in KINDS, "Unsupported supplementary evidence request")
+    need = evidence_need(need)
     path = artifact(root, candidate["path"])
     sha = candidate["sha256"]
     require(digest(path) == sha, "Supplementary candidate changed")
