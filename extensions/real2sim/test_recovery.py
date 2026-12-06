@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import control as c
+import host_views
 import recover_run
 import recovery as r
 from test_harness import Fixture
@@ -81,6 +82,33 @@ class RecoveryTests(unittest.TestCase):
         self.assertIn("supplement-host_views", state["miscellaneous_revisions"])
         self.assertIn("supplement-host_views", state["revision_handoffs"]["baseline"]["outstanding"])
 
+    def test_runtime_review_receives_current_build_evidence_and_resumes(self):
+        f = Fixture(self.base)
+        while f.stages[f.state["stage"]]["id"] != "runtime":
+            f.step()
+        state = f.state
+        state["supplementary_evidence"] = {"runtime":dict(kind="host_views",need="locked view",
+                                                        files=[],candidate_sha256="previous build")}
+        folder = c.issue(f.root, state, f.stages)
+        def collect(root, output, candidate, kind, need, brief, session):
+            output.mkdir()
+            proof = output / "view.png"
+            proof.write_bytes(b"fixture view")
+            return dict(candidate_sha256=candidate["sha256"],files=[r.binding(root,proof)])
+        def worker(req, role, room, brief):
+            if role == "review":
+                measurement = req["delivery_evidence"]
+                self.assertEqual(measurement["candidate_sha256"],req["build"]["sha256"])
+                r.check_bindings(f.root,measurement["files"])
+            return f.session(req,role,room,brief)
+        with patch("recovery.collect",side_effect=collect) as collector:
+            f.interrupt = True
+            with self.assertRaises(InterruptedError):
+                c.run_attempt(f.root,folder,state,f.stages,session=worker,witness=f.witness)
+            c.run_attempt(f.root,folder,f.state,f.stages,session=worker,witness=f.witness)
+            self.assertEqual(collector.call_count,1)
+        self.assertIn("runtime",f.state["accepted"])
+
     def test_solver_controls_and_synchronization(self):
         row = dict(selector="up", left_fork_m=0.1,right_fork_m=0.1,pallet_m=0.09,load_m=0.12,
                    wheels={k:dict(gap_m=0.001,normal_N=100) for k in ("front","rear")})
@@ -96,3 +124,33 @@ class RecoveryTests(unittest.TestCase):
         c.save(path,trace)
         with self.assertRaises(ValueError):
             r.check_trace(path,"abc")
+
+
+class MatchedViewTests(unittest.TestCase):
+    def test_dark_second_view_restarts_all_views_with_one_gain(self):
+        calls = []
+        def produce(view, i, gain, probe):
+            calls.append((i,gain,probe))
+            lit = (gain == 10 or (i == 0 and gain == 0))
+            return dict(light_gain_ev=gain, statistics=dict(peak=160 if lit else 2,
+                        deviation=22 if lit else 0.1, bright=0.04 if lit else 0, clipped=0))
+        views = [dict(camera="/Cam",stage=n) for n in ("left","right")]
+        rows = host_views.render_batch(views,"matched",produce)
+        self.assertEqual([r["light_gain_ev"] for r in rows],[10,10])
+        self.assertEqual(calls[-2:],[(0,10,False),(1,10,False)])
+        calls.clear()
+        with self.assertRaisesRegex(ValueError,"Blank host image"):
+            host_views.render_batch(views,"authored",produce)
+        self.assertEqual(calls,[(0,0,False),(1,0,False)])
+
+    def test_bad_frame_cannot_become_evidence_when_calibration_fails(self):
+        def black(*_):
+            return dict(statistics=dict(peak=0,deviation=0,bright=0,clipped=0))
+        with self.assertRaisesRegex(ValueError,"No readable"):
+            host_views.render_batch([dict(camera="/Cam",stage="stock")],"matched",black)
+
+    def test_long_native_study_keeps_all_frames_in_order(self):
+        def good(view, i, gain, probe):
+            return dict(i=i,statistics=dict(peak=200,deviation=50,bright=0.1,clipped=0))
+        result = host_views.render_batch([{} for _ in range(46)],"authored",good)
+        self.assertEqual([r["i"] for r in result],list(range(46)))

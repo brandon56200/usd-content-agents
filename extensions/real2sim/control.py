@@ -595,7 +595,8 @@ def run_attempt(root, folder, state, stages, *, session=native.session, witness=
         if not handoff:
             roles += ("review",)
     elif req["stage"] in ("runtime","closeups"):
-        roles = ("build",*extra,"review")
+        measurements = ("delivery_evidence",) if req.get("supplementary_evidence") else ()
+        roles = ("build",*extra,*measurements,"review")
     else:
         roles = ("build","review")
     for role in roles:
@@ -612,6 +613,17 @@ def run_attempt(root, folder, state, stages, *, session=native.session, witness=
             context["revision_list"] = req["miscellaneous_revisions"]
         if role == "probes":
             record,files=native.probe_results(root,folder,context["build"],instruments,brief)
+        elif role == "delivery_evidence":
+            previous = req["supplementary_evidence"]
+            build = context["build"]
+            candidate = dict(path=build["candidate"], sha256=build["sha256"])
+            if previous["candidate_sha256"] == candidate["sha256"]:
+                record = previous
+            else:
+                record = recovery.collect(root,folder/"delivery-evidence",candidate,previous["kind"],
+                                          previous["need"],brief,session)
+            recovery.check_bindings(root, record["files"])
+            files = [local(root, row["path"]) for row in record["files"]]
         elif role == "native":
             record = witness(context, local(root,context["build"]["candidate"]), brief)
             require(record["candidate_sha256"] == context["build"]["sha256"] and record["revision"] == state["revision"]
