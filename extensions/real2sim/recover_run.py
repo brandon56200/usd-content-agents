@@ -32,6 +32,18 @@ def migrate(root, old, new, kind):
         c.require(c.digest(c.local(root, report["candidate"])) == report["sha256"] and
                   recovery.invalid_sources(report, c.read(root / "observations.json")), "Expected an intact built candidate and rejected source")
         state.update(status="ready", blocker=None)
+    elif kind == "delivery_repair":
+        h = state["history"][-1]
+        stage = c.read(root / "workflow.json")["stages"][state["stage"]]["id"]
+        c.require(state["status"] == "needs_decision" and not state["pending"] and not state.get("blocker")
+                  and stage in ("runtime", "closeups", "film") and h["stage"] == stage
+                  and h["candidate"] == state["candidate"] and h.get("failed") and h.get("instruction")
+                  and not h.get("missing_observation")
+                  and state["failures"].get(stage, 0) > c.read(root/"brief.json").get("max_repairs", 3)
+                  and stage not in state.get("operator_delivery_repairs", {}),
+                  "Expected an exhausted delivery stage with a measured defect and an unused operator repair")
+        state.setdefault("operator_delivery_repairs", {})[stage] = dict(attempt=h["attempt"], failed=h["failed"])
+        state.update(status="ready", blocker=None)
     elif kind == "builder_views":
         c.require(state["status"] == "needs_tool" and state["pending"] and
                   "ovrtx" in str(state.get("blocker", {})).lower(), "Expected a pending OVRTX tool request")
@@ -61,7 +73,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path)
     parser.add_argument("--from-revision", required=True)
-    parser.add_argument("--kind", choices=("citations", "builder_views", *recovery.KINDS), required=True)
+    parser.add_argument("--kind", choices=("citations", "builder_views", "delivery_repair", *recovery.KINDS), required=True)
     args = parser.parse_args()
     new = native.revision()
     subprocess.run(["git", "merge-base", "--is-ancestor", args.from_revision, new], cwd=native.REPO, check=True)

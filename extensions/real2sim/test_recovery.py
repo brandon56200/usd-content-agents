@@ -13,6 +13,47 @@ from test_harness import Fixture
 
 
 class RecoveryTests(unittest.TestCase):
+    def test_inconclusive_render_gets_one_separate_followup(self):
+        f = Fixture(self.base)
+        f.step()
+        state = f.state
+        last = state["history"][-1]
+        last.update(failed=["shape"], missing_observation="Locked camera", evidence_kind="host_views")
+        state.update(status="needs_observation", pending=None)
+        seen = []
+        def measure(root, folder, candidate, kind, need, brief, session):
+            seen.append(folder.name)
+            if folder.name.startswith("followup"):
+                self.assertIn("clipped finish", need)
+            return dict(assessment=dict(usable=False, outcome="unknown", finding="clipped finish"), files=[])
+        with patch("recovery.measure", side_effect=measure):
+            self.assertFalse(c.supply_evidence(f.root, state, None))
+            self.assertFalse(c.supply_evidence(f.root, state, None))
+        self.assertEqual(seen, ["supplement-host_views","followup-host_views"] * 2)
+        self.assertEqual(state["status"], "needs_observation")
+
+    def test_operator_retry_keeps_failed_gate_and_cannot_be_repeated(self):
+        f = Fixture(self.base)
+        while f.stages[f.state["stage"]]["id"] != "runtime":
+            f.step()
+        state = f.state
+        h = dict(stage="runtime", attempt="attempts/mock", candidate=state["candidate"],
+                 failed=["runtime.live"], instruction="Repair missing supported reading")
+        state["history"].append(h)
+        state.update(status="needs_decision", blocker=None)
+        state["failures"]["runtime"] = 6
+        c.save(f.root/"state.json", state)
+        recover_run.migrate(f.root, state["revision"], "fix", "delivery_repair")
+        after = f.state
+        self.assertEqual(after["stage"], state["stage"])
+        self.assertEqual(after["failures"], state["failures"])
+        self.assertEqual(after["accepted"], state["accepted"])
+        self.assertEqual(after["status"], "ready")
+        after["status"] = "needs_decision"
+        c.save(f.root/"state.json", after)
+        with self.assertRaises(ValueError):
+            recover_run.migrate(f.root,"fix","newer","delivery_repair")
+
     def test_structured_missing_observation_carries_the_requested_measurement(self):
         request = {"check":"native","need":"Fixed camera repeats","why":"The host GPU is required"}
         self.assertEqual(r.evidence_need(request),"native\nFixed camera repeats\nThe host GPU is required")
@@ -170,6 +211,24 @@ class RecoveryTests(unittest.TestCase):
 
 
 class MatchedViewTests(unittest.TestCase):
+    def test_named_device_must_own_the_daemon_pid(self):
+        from unittest.mock import Mock
+        backend = Mock()
+        backend._daemon._proc.pid = 123
+        backend._daemon._proc.poll.return_value = None
+        xml = b"<nvidia_smi_log><driver_version>580</driver_version><gpu><product_name>L4</product_name><uuid>GPU-A</uuid><processes><process_info><pid>123</pid><type>G</type></process_info></processes></gpu></nvidia_smi_log>"
+        with patch("subprocess.check_output", return_value=xml):
+            self.assertEqual(host_views.renderer_device(backend)["uuid"], "GPU-A")
+            backend._daemon._proc.pid = 124
+            self.assertIsNone(host_views.renderer_device(backend))
+
+    def test_negative_gain_applies_to_whole_relative_sequence(self):
+        def produce(view, i, gain, probe):
+            return dict(gain=gain,statistics=dict(peak=110,deviation=10,bright=0.02,clipped=0.003))
+        self.assertEqual([r["gain"] for r in host_views.render_batch([{},{}],"matched",produce,-4)],[-4,-4])
+        with self.assertRaises(ValueError):
+            host_views.render_batch([{}],"authored",produce,-4)
+
     def test_dark_second_view_restarts_all_views_with_one_gain(self):
         calls = []
         def produce(view, i, gain, probe):

@@ -573,6 +573,20 @@ def supply_evidence(root, state, session=native.session):
     require(parent.parent == (root / "attempts").resolve(), "Invalid evidence attempt")
     result = recovery.measure(root, parent / ("supplement-" + kind), state["candidate"], kind,
                               last["missing_observation"], read(root / "brief.json"), session)
+    if kind == "host_views" and not result["assessment"]["usable"]:
+        # One fresh camera plan can address a failed measurement. Keep both receipts.
+        original = parent / ("supplement-" + kind) / "assessment.json"
+        need = (recovery.evidence_need(last["missing_observation"]) + "\nPrevious measurement: " +
+                result["assessment"]["finding"] + "\nPrevious plan and images: " +
+                original.parent.relative_to(root).as_posix() +
+                ". Produce a complete corrected set on the current candidate. Keep the locked controls. "
+                "Include explicitly requested repeats, orbit sampling and high-update holds. For saturated "
+                "relative studies, use a bounded common negative light_gain_ev with matched lighting or "
+                "a matched study-specific inspection light calibration. Use the new per-frame driver receipts.")
+        previous_files = result["files"]
+        result = recovery.measure(root, parent / ("followup-" + kind), state["candidate"], kind,
+                                  need, read(root / "brief.json"), session)
+        result = dict(result, files=[*previous_files, *result["files"]])
     if not result["assessment"]["usable"]:
         state["blocker"] = dict(kind="observation", need=last["missing_observation"], why=result["assessment"]["finding"])
         save(root / "state.json", state)
